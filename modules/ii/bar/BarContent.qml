@@ -58,6 +58,7 @@ Item { // Bar content region
         }
         implicitWidth: leftSectionRowLayout.implicitWidth
         implicitHeight: Appearance.sizes.baseBarHeight
+        visible: Config.options.bar.content.showLeftSidebarButton || Config.options.bar.content.showActiveWindow
 
         onScrollDown: root.brightnessMonitor.setBrightness(root.brightnessMonitor.brightness - 0.05)
         onScrollUp: root.brightnessMonitor.setBrightness(root.brightnessMonitor.brightness + 0.05)
@@ -83,13 +84,14 @@ Item { // Bar content region
             spacing: 10
 
             LeftSidebarButton { // Left sidebar button
+                visible: Config.options.bar.content.showLeftSidebarButton
                 Layout.alignment: Qt.AlignVCenter
                 Layout.leftMargin: Appearance.rounding.screenRounding
                 colBackground: barLeftSideMouseArea.hovered ? Appearance.colors.colLayer1Hover : ColorUtils.transparentize(Appearance.colors.colLayer1Hover, 1)
             }
 
             ActiveWindow {
-                visible: root.useShortenedForm === 0
+                visible: Config.options.bar.content.showActiveWindow && root.useShortenedForm === 0
                 Layout.rightMargin: Appearance.rounding.screenRounding
                 Layout.fillWidth: true
                 Layout.fillHeight: true
@@ -110,14 +112,16 @@ Item { // Bar content region
             id: leftCenterGroup
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
+            visible: Config.options.bar.content.showResources || Config.options.bar.content.showMedia
 
-            // Resources {
-            //     alwaysShowAllResources: root.useShortenedForm === 2
-            //     Layout.fillWidth: root.useShortenedForm === 2
-            // }
+            Resources {
+                visible: Config.options.bar.content.showResources
+                alwaysShowAllResources: root.useShortenedForm === 2
+                Layout.fillWidth: root.useShortenedForm === 2
+            }
 
             Media {
-                visible: root.useShortenedForm < 2
+                visible: Config.options.bar.content.showMedia && root.useShortenedForm < 2
                 Layout.fillWidth: true
             }
         }
@@ -130,6 +134,7 @@ Item { // Bar content region
             id: middleCenterGroup
             anchors.verticalCenter: parent.verticalCenter
             padding: workspacesWidget.widgetPadding
+            visible: Config.options.bar.content.showWorkspaces
 
             Workspaces {
                 id: workspacesWidget
@@ -157,6 +162,7 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
+            visible: Config.options.bar.content.showClockWidget || (Config.options.bar.content.showUtilButtons && Config.options.bar.verbose) || (Config.options.bar.content.showBatteryIndicator && Battery.available)
 
             onPressed: {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
@@ -167,18 +173,19 @@ Item { // Bar content region
                 anchors.fill: parent
 
                 ClockWidget {
+                    visible: Config.options.bar.content.showClockWidget
                     showDate: (Config.options.bar.verbose && root.useShortenedForm < 2)
                     Layout.alignment: Qt.AlignVCenter
                     Layout.fillWidth: true
                 }
 
                 UtilButtons {
-                    visible: (Config.options.bar.verbose && root.useShortenedForm === 0)
+                    visible: Config.options.bar.content.showUtilButtons && Config.options.bar.verbose && root.useShortenedForm === 0
                     Layout.alignment: Qt.AlignVCenter
                 }
 
                 BatteryIndicator {
-                    visible: (root.useShortenedForm < 2 && Battery.available)
+                    visible: Config.options.bar.content.showBatteryIndicator && root.useShortenedForm < 2 && Battery.available
                     Layout.alignment: Qt.AlignVCenter
                 }
             }
@@ -316,7 +323,7 @@ Item { // Bar content region
             }
 
             SysTray {
-                visible: root.useShortenedForm === 0
+                visible: Config.options.bar.content.showSysTray && root.useShortenedForm === 0
                 Layout.fillWidth: false
                 Layout.fillHeight: true
                 invertSide: Config?.options.bar.bottom

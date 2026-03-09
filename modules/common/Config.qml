@@ -277,6 +277,17 @@ Singleton {
                 property JsonObject tooltips: JsonObject {
                     property bool clickToShow: false
                 }
+                property JsonObject content: JsonObject {
+                    property bool showLeftSidebarButton: true
+                    property bool showActiveWindow: true
+                    property bool showResources: true
+                    property bool showMedia: true
+                    property bool showWorkspaces: true
+                    property bool showClockWidget: true
+                    property bool showUtilButtons: true
+                    property bool showBatteryIndicator: true
+                    property bool showSysTray: true
+                }
             }
 
             property JsonObject battery: JsonObject {

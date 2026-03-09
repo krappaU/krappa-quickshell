@@ -19,7 +19,7 @@ ContentPage {
             }
         }
     }
-    
+
     ContentSection {
         icon: "spoke"
         title: Translation.tr("Positioning")
@@ -85,7 +85,7 @@ ContentPage {
         }
 
         ConfigRow {
-            
+
             ContentSubsection {
                 title: Translation.tr("Corner style")
                 Layout.fillWidth: true
@@ -153,7 +153,7 @@ ContentPage {
                 Config.options.tray.invertPinnedItems = checked;
             }
         }
-        
+
         ConfigSwitch {
             buttonIcon: "colors"
             text: Translation.tr('Tint icons')
@@ -247,6 +247,103 @@ ContentPage {
             checked: Config.options.bar.weather.enable
             onCheckedChanged: {
                 Config.options.bar.weather.enable = checked;
+            }
+        }
+    }
+
+    ContentSection {
+        icon: "dashboard_customize"
+        title: Translation.tr("Content")
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "menu"
+                text: Translation.tr("Sidebar button")
+                checked: Config.options.bar.content.showLeftSidebarButton
+                onCheckedChanged: {
+                    Config.options.bar.content.showLeftSidebarButton = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "window"
+                text: Translation.tr("Active window")
+                checked: Config.options.bar.content.showActiveWindow
+                onCheckedChanged: {
+                    Config.options.bar.content.showActiveWindow = checked;
+                }
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "memory"
+                text: Translation.tr("Resources")
+                checked: Config.options.bar.content.showResources
+                onCheckedChanged: {
+                    Config.options.bar.content.showResources = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "music_note"
+                text: Translation.tr("Media")
+                checked: Config.options.bar.content.showMedia
+                onCheckedChanged: {
+                    Config.options.bar.content.showMedia = checked;
+                }
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "workspaces"
+                text: Translation.tr("Workspaces")
+                checked: Config.options.bar.content.showWorkspaces
+                onCheckedChanged: {
+                    Config.options.bar.content.showWorkspaces = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "schedule"
+                text: Translation.tr("Clock")
+                checked: Config.options.bar.content.showClockWidget
+                onCheckedChanged: {
+                    Config.options.bar.content.showClockWidget = checked;
+                }
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "widgets"
+                text: Translation.tr("Utility buttons")
+                checked: Config.options.bar.content.showUtilButtons
+                onCheckedChanged: {
+                    Config.options.bar.content.showUtilButtons = checked;
+                }
+            }
+            ConfigSwitch {
+                buttonIcon: "battery_full"
+                text: Translation.tr("Battery")
+                checked: Config.options.bar.content.showBatteryIndicator
+                onCheckedChanged: {
+                    Config.options.bar.content.showBatteryIndicator = checked;
+                }
+            }
+        }
+
+        ConfigRow {
+            uniform: true
+            ConfigSwitch {
+                buttonIcon: "apps"
+                text: Translation.tr("System tray")
+                checked: Config.options.bar.content.showSysTray
+                onCheckedChanged: {
+                    Config.options.bar.content.showSysTray = checked;
+                }
             }
         }
     }
