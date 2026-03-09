@@ -432,6 +432,8 @@
   "Also unlock keyring": "פתח גם את שרשרת המפתחות (keyring)",
   "Make icons pinned by default": "הצמד אייקונים כברירת מחדל",
   "Background": "רקע",
+  "Enable wallpaper and widgets": "הפעל טפט והרכיבים",
+  "Background layer": "שכבת רקע",
   "Random osu! seasonal background\nImage is saved to ~/Pictures/Wallpapers": "רקע osu! עונתי רנדומלי\nהתמונה נשמרת ב- ~/Pictures/Wallpapers",
   "Cancel wallpaper selection": "בטל בחירת רקע",
   "Enable if you want clocks to show seconds accurately": "הפעל כדי שהשעון יראה שניות במדויק",

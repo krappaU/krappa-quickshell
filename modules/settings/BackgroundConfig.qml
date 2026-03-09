@@ -8,6 +8,20 @@ ContentPage {
     forceWidth: true
 
     ContentSection {
+        icon: "layers"
+        title: Translation.tr("Background layer")
+
+        ConfigSwitch {
+            buttonIcon: "check"
+            text: Translation.tr("Enable wallpaper and widgets")
+            checked: Config.options.background.enableWallpaperAndWidgets
+            onCheckedChanged: {
+                Config.options.background.enableWallpaperAndWidgets = checked;
+            }
+        }
+    }
+
+    ContentSection {
         icon: "sync_alt"
         title: Translation.tr("Parallax")
 

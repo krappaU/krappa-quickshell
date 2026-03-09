@@ -390,6 +390,8 @@
   "Terminal: Harmony (%)": "终端：协调度（%）",
   "Forget": "忘记",
   "Background": "背景",
+  "Enable wallpaper and widgets": "启用壁纸和小部件",
+  "Background layer": "背景层",
   "Top": "顶部",
   "Not all options are available in this app. You should also check the config file by hitting the \"Config file\" button on the topleft corner or opening %1 manually.": "并非所有选项都在此应用中提供。你还应点击左上角的“配置文件”按钮，或手动打开 %1 以查看配置文件。",
   "General": "通用",
