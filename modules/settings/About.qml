@@ -12,7 +12,7 @@ ContentPage {
     ContentSection {
         icon: "box"
         title: Translation.tr("Distro")
-        
+
         RowLayout {
             Layout.alignment: Qt.AlignHCenter
             spacing: 20
@@ -74,7 +74,7 @@ ContentPage {
                     Qt.openUrlExternally(SystemInfo.privacyPolicyUrl)
                 }
             }
-            
+
         }
 
     }
@@ -89,13 +89,13 @@ ContentPage {
             Layout.bottomMargin: 10
             IconImage {
                 implicitSize: 80
-                source: Quickshell.iconPath("illogical-impulse")
+                source: Quickshell.iconPath("krappa")
             }
             ColumnLayout {
                 Layout.alignment: Qt.AlignVCenter
                 // spacing: 10
                 StyledText {
-                    text: Translation.tr("illogical-impulse")
+                    text: Translation.tr("Krappa Quickshell")
                     font.pixelSize: Appearance.font.pixelSize.title
                 }
                 StyledText {
@@ -144,7 +144,7 @@ ContentPage {
                 }
             }
 
-            
+
         }
     }
 }

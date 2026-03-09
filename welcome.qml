@@ -28,7 +28,7 @@ ApplicationWindow {
         Quickshell.execDetached(["notify-send", Translation.tr("Welcome app"), Translation.tr("Enjoy! You can reopen the welcome app any time with <tt>Super+Shift+Alt+/</tt>. To open the settings app, hit <tt>Super+I</tt>"), "-a", "Shell"]);
         Qt.quit();
     }
-    title: Translation.tr("illogical-impulse Welcome")
+    title: Translation.tr("Krappa Quickshell Welcome")
 
     Component.onCompleted: {
         MaterialThemeLoader.reapplyTheme();
@@ -173,7 +173,7 @@ ApplicationWindow {
 
                     ContentSubsection {
                         title: Translation.tr("Generate translation with Gemini")
-                        
+
                         ConfigRow {
                             MaterialTextArea {
                                 id: localeInput
