@@ -31,10 +31,10 @@ Button {
     property color colRippleToggled: Appearance?.colors.colPrimaryActive ?? "#D6CEE2"
 
     opacity: root.enabled ? 1 : 0.4
-    property color buttonColor: ColorUtils.transparentize(root.toggled ? 
-        (root.hovered ? colBackgroundToggledHover : 
+    property color buttonColor: ColorUtils.transparentize(root.toggled ?
+        (root.hovered ? colBackgroundToggledHover :
             colBackgroundToggled) :
-        (root.hovered ? colBackgroundHover : 
+        (root.hovered ? colBackgroundHover :
             colBackground), root.enabled ? 0 : 1)
     property color rippleColor: root.toggled ? colRippleToggled : colRipple
 
@@ -61,7 +61,7 @@ Button {
         anchors.fill: parent
         cursorShape: root.pointingHandCursor ? Qt.PointingHandCursor : Qt.ArrowCursor
         acceptedButtons: Qt.LeftButton | Qt.RightButton | Qt.MiddleButton
-        onPressed: (event) => { 
+        onPressed: (event) => {
             if(event.button === Qt.RightButton) {
                 if (root.altAction) root.altAction(event);
                 return;
@@ -124,7 +124,7 @@ Button {
         ParallelAnimation {
             RippleAnim {
                 target: ripple
-                properties: "implicitWidth,implicitHeight"
+                properties: "rippleDiameter"
                 from: 0
                 to: rippleAnim.radius * 2
             }
@@ -152,13 +152,12 @@ Button {
 
         Item {
             id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
+            width: ripple.rippleDiameter
+            height: ripple.rippleDiameter
             opacity: 0
             visible: width > 0 && height > 0
 
-            property real implicitWidth: 0
-            property real implicitHeight: 0
+            property real rippleDiameter: 0
 
             Behavior on opacity {
                 animation: Appearance?.animation.elementMoveFast.colorAnimation.createObject(this)

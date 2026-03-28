@@ -7,7 +7,7 @@ Rectangle {
     id: root
     property alias materialIcon: icon.text
     property alias text: noticeText.text
-    default property alias data: buttonRow.data
+    default property alias content: buttonRow.data
 
     radius: Appearance.rounding.normal
     color: Appearance.colors.colPrimaryContainer
@@ -44,7 +44,7 @@ Rectangle {
             RowLayout {
                 id: buttonRow
                 visible: children.length > 0
-                Layout.fillWidth: true 
+                Layout.fillWidth: true
             }
         }
     }

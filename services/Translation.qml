@@ -48,7 +48,7 @@ Singleton {
     }
 
     onLanguageCodeChanged: {
-        print("[Translation] Language changed to", root.languageCode);
+        // debug: print("[Translation] Language changed to", root.languageCode);
         translationFileView.languageCode = root.languageCode;
         generatedTranslationFileView.languageCode = root.languageCode;
         translationFileView.reread();
@@ -81,7 +81,7 @@ Singleton {
         var key = text.toString();
         if (root.isLoading || (!root?.translations?.hasOwnProperty(key) && !root?.generatedTranslations?.hasOwnProperty(key)))
             return key;
-        
+
         // Normal cases
         var translation = root.translations[key] || root.generatedTranslations[key] || key;
         // print(key, "-> [", root.translations[key], root.generatedTranslations[key], key, "] ->", translation);
@@ -135,7 +135,7 @@ Singleton {
                 var jsonData = JSON.parse(textContent);
                 translationReader.contentLoaded(jsonData);
             } catch (e) {
-                console.log("[Translation] Failed to load translations:", e);
+                // debug: console.log("[Translation] Failed to load translations:", e);
                 translationReader.contentLoaded({});
             }
         }

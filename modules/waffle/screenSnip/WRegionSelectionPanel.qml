@@ -36,9 +36,9 @@ PanelWindow {
         Window
     }
 
-    signal closed
-    function close() {
-        root.closed();
+    signal panelClosed
+    function closePanel() {
+        root.panelClosed();
     }
 
     property var mediaType: WRegionSelectionPanel.MediaType.Image
@@ -126,7 +126,7 @@ PanelWindow {
         focus: root.visible
         Keys.onPressed: event => { // Esc to close
             if (event.key === Qt.Key_Escape) {
-                root.close();
+                root.closePanel();
             } else if (event.key === Qt.Key_E && event.modifiers & Qt.ControlModifier) {
                 if (root.imageAction === WRegionSelectionPanel.ImageAction.Menu) {
                     root.imageAction = WRegionSelectionPanel.ImageAction.Copy;
@@ -173,7 +173,7 @@ PanelWindow {
 
                 // Image post-processing
                 snipProc.startDetached();
-                root.close();
+                root.closePanel();
             }
 
             WRectangularSelection {
@@ -340,7 +340,7 @@ PanelWindow {
             icon.name: "eyedropper"
             onClicked: {
                 Quickshell.execDetached(["bash", "-c", "sleep 0.2; hyprpicker -a"]);
-                root.closed();
+                root.panelClosed();
             }
             WToolTip {
                 text: Translation.tr("Color picker")
@@ -366,7 +366,7 @@ PanelWindow {
 
         WToolbarIconButton {
             icon.name: "dismiss"
-            onClicked: root.close()
+            onClicked: root.closePanel()
             WToolTip {
                 text: Translation.tr("Close (Esc)")
             }

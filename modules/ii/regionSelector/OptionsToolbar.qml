@@ -71,10 +71,16 @@ Toolbar {
             {"icon": "activity_zone", "name": Translation.tr("Rect")},
             {"icon": "gesture", "name": Translation.tr("Circle")}
         ]
-        currentIndex: root.selectionMode === RegionSelection.SelectionMode.RectCorners ? 0 : 1
         onCurrentIndexChanged: {
             root.selectionMode = currentIndex === 0 ? RegionSelection.SelectionMode.RectCorners : RegionSelection.SelectionMode.Circle;
         }
     }
+
+    function syncModeToTabBar() {
+        tabBar.currentIndex = root.selectionMode === RegionSelection.SelectionMode.RectCorners ? 0 : 1;
+    }
+
+    Component.onCompleted: syncModeToTabBar()
+    onSelectionModeChanged: syncModeToTabBar()
 
 }

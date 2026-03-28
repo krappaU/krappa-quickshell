@@ -7,7 +7,7 @@ ColumnLayout {
     id: root
     property string title: ""
     property string tooltip: ""
-    default property alias data: sectionContent.data
+    default property alias content: sectionContent.data
 
     Layout.fillWidth: true
     Layout.topMargin: 4
@@ -22,7 +22,7 @@ ColumnLayout {
             visible: root.tooltip && root.tooltip.length > 0
             text: "info"
             iconSize: Appearance.font.pixelSize.large
-            
+
             color: Appearance.colors.colSubtext
             MouseArea {
                 id: infoMouseArea

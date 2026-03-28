@@ -10,8 +10,8 @@ Item {
     property alias colBackground: background.color
     property alias spacing: toolbarLayout.spacing
     property alias radius: background.radius
-    default property alias data: toolbarLayout.data
-    
+    default property alias content: toolbarLayout.data
+
     implicitWidth: background.implicitWidth
     implicitHeight: background.implicitHeight
 

@@ -9,11 +9,11 @@ Rectangle {
     id: root
 
     property bool show: false
-    default property alias data: contentColumn.data
+    default property alias content: contentColumn.data
     property real backgroundHeight: dialogBackground.implicitHeight
     property real backgroundWidth: 350
     property real backgroundAnimationMovementDistance: 60
-    
+
     signal dismiss()
     Keys.onPressed: (event) => {
         if (event.key === Qt.Key_Escape) {
@@ -47,7 +47,7 @@ Rectangle {
         anchors.horizontalCenter: parent.horizontalCenter
         radius: Appearance.rounding.large
         color: Appearance.m3colors.m3surfaceContainerHigh // Use opaque version of layer3
-        
+
         property real targetY: root.height / 2 - root.backgroundHeight / 2
         y: root.show ? targetY : (targetY - root.backgroundAnimationMovementDistance)
         implicitWidth: root.backgroundWidth

@@ -80,7 +80,7 @@ TabButton {
         ParallelAnimation {
             RippleAnim {
                 target: ripple
-                properties: "implicitWidth,implicitHeight"
+                properties: "rippleDiameter"
                 from: 0
                 to: rippleAnim.radius * 2
             }
@@ -104,19 +104,18 @@ TabButton {
                 radius: buttonBackground.radius
             }
         }
-        
+
         Behavior on color {
             animation: Appearance.animation.elementMoveFast.colorAnimation.createObject(this)
         }
 
         Item {
             id: ripple
-            width: ripple.implicitWidth
-            height: ripple.implicitHeight
+            width: ripple.rippleDiameter
+            height: ripple.rippleDiameter
             opacity: 0
 
-            property real implicitWidth: 0
-            property real implicitHeight: 0
+            property real rippleDiameter: 0
             visible: width > 0 && height > 0
 
             Behavior on opacity {
@@ -144,7 +143,7 @@ TabButton {
         RowLayout {
             anchors.centerIn: parent
             spacing: 0
-            
+
             Loader {
                 id: iconLoader
                 active: buttonIcon?.length > 0
