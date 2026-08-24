@@ -80,7 +80,7 @@ Singleton {
 
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
     // OpenAI: https://platform.openai.com/docs/guides/function-calling
-    property string currentTool: Config?.options.ai.tool ?? "search"
+    property string currentTool: Config?.options.ai.tool ?? "none"
     property var tools: {
         "gemini": {
             "functions": [{"functionDeclarations": [
