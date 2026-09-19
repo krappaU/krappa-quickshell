@@ -119,18 +119,6 @@ WBorderlessButton {
                                 color: Looks.colors.fg1
                                 text: Translation.tr("Local account")
                             }
-                            WText {
-                                color: Looks.colors.accent
-                                text: Translation.tr("Manage my account")
-                                MouseArea {
-                                    anchors.fill: parent
-                                    cursorShape: Qt.PointingHandCursor
-                                    onClicked: {
-                                        Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser])
-                                        GlobalStates.searchOpen = false;
-                                    }
-                                }
-                            }
                         }
                     }
                 }

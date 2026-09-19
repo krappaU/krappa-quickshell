@@ -111,8 +111,21 @@ is_video() {
     [[ "$extension" == "mp4" || "$extension" == "webm" || "$extension" == "mkv" || "$extension" == "avi" || "$extension" == "mov" ]] && return 0 || return 1
 }
 
-kill_existing_mpvpaper() {
+kill_existing_video_wallpaper() {
     pkill -f -9 mpvpaper || true
+}
+
+set_hyprpaper_wallpaper() {
+    local image_path="$1"
+    if ! command -v hyprpaper &>/dev/null; then
+        echo "hyprpaper is not installed; using the shell wallpaper renderer" >&2
+        return 0
+    fi
+
+    hyprctl hyprpaper preload "$image_path" || return 1
+    while read -r monitor; do
+        hyprctl hyprpaper wallpaper "$monitor,$image_path" || return 1
+    done < <(hyprctl monitors -j | jq -r '.[].name')
 }
 
 create_restore_script() {
@@ -185,7 +198,7 @@ switch() {
         fi
 
         check_and_prompt_upscale "$imgpath" &
-        kill_existing_mpvpaper
+        kill_existing_video_wallpaper
 
         if is_video "$imgpath"; then
             mkdir -p "$THUMBNAIL_DIR"
@@ -247,6 +260,7 @@ switch() {
             generate_colors_material_args=(--path "$imgpath")
             # Update wallpaper path in config
             set_wallpaper_path "$imgpath"
+            set_hyprpaper_wallpaper "$imgpath"
             remove_restore
         fi
     fi
@@ -403,7 +417,7 @@ main() {
     # Only prompt for wallpaper if not using --color and not using --noswitch and no imgpath set
     if [[ -z "$imgpath" && -z "$color_flag" && -z "$noswitch_flag" ]]; then
         cd "$(xdg-user-dir PICTURES)/Wallpapers/showcase" 2>/dev/null || cd "$(xdg-user-dir PICTURES)/Wallpapers" 2>/dev/null || cd "$(xdg-user-dir PICTURES)" || return 1
-        imgpath="$(kdialog --getopenfilename . --title 'Choose wallpaper')"
+        imgpath="$(zenity --file-selection --title='Choose wallpaper')"
     fi
 
     # If type_flag is 'auto', detect scheme type from image (after imgpath is set)

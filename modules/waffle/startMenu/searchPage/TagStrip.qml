@@ -55,28 +55,4 @@ RowLayout {
             onClicked: LauncherSearch.ensurePrefix(tagButton.modelData.prefix)
         }
     }
-    WPanelIconButton {
-        id: optionsButton
-        implicitWidth: 36
-        implicitHeight: 36
-        iconSize: 24
-        iconName: "more-horizontal"
-
-        onClicked: accountsMenu.open()
-
-        WMenu {
-            id: accountsMenu
-            x: -accountsMenu.implicitWidth + optionsButton.implicitWidth + 10
-            y: optionsButton.height
-            downDirection: true
-            Action {
-                icon.name: "people-settings"
-                text: Translation.tr("Manage accounts")
-                onTriggered: {
-                    Quickshell.execDetached(["bash", "-c", Config.options.apps.manageUser])
-                    GlobalStates.searchOpen = false;
-                }
-            }
-        }
-    }
 }

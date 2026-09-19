@@ -191,7 +191,7 @@ ApplicationWindow {
                     description: Translation.tr("Conflicts with the shell's notification implementation")
                     onAlwaysSelected: Config.options.conflictKiller.autoKillNotificationDaemons = true
                 }
-                
+
             }
         }
     }
