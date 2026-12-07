@@ -49,7 +49,8 @@ Singleton {
             "appIcon": notif.appIcon,
             "appName": notif.appName,
             "body": notif.body,
-            "image": notif.image,
+            // An image the app sent as data is only served while its notification is open
+            "image": notif.image.startsWith("image://qsimage/") ? "" : notif.image,
             "summary": notif.summary,
             "time": notif.time,
             "urgency": notif.urgency,
@@ -66,6 +67,10 @@ Singleton {
         onTriggered: () => {
             const index = root.list.findIndex((notif) => notif.notificationId === notificationId);
             const notifObject = root.list[index];
+            if (!notifObject) { // Already gone (dismissed or closed by its app)
+                destroy();
+                return;
+            }
             // debug: print("[Notifications] Notification timer triggered for ID: " + notificationId + ", transient: " + notifObject?.isTransient);
             if (notifObject.isTransient) root.discardNotification(notificationId);
             else root.timeoutNotification(notificationId);

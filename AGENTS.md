@@ -252,6 +252,13 @@ Know these before porting upstream code or "fixing" something back to upstream b
 - **Smaller tweaks:** the To-Do section of the bar clock popup (`ClockWidgetPopup.qml`) is commented out.
   `ScreenCorners` uses `required property var screen`. `a19028f` silenced assorted QML warnings and debug logs
   in common widgets, regionSelector, waffle screenSnip and several services.
+- **Notification icons** (`NotificationAppIcon.qml`): an app icon may be a theme name, a file path or a URL (the
+  Claude desktop app sends a `file://` URL), so it isn't always passed through `Quickshell.iconPath()`. A name the
+  icon theme lacks falls back to `AppSearch.guessIcon(appName)`, then to a Material symbol. An image that fails to
+  load, or an `image://icon/NAME` whose icon is missing, gives way to the app icon. `image://qsimage/...` images
+  (sent as data) only exist while their notification is open, so they aren't saved. The launcher
+  (`overview/SearchItem.qml`) checks icons the same way: a desktop action's icon the theme lacks (Nextcloud's Quit
+  wants `nextcloud`) falls back to the app's icon, then a symbol.
 
 ## Known gaps and gotchas
 
@@ -281,6 +288,12 @@ Know these before porting upstream code or "fixing" something back to upstream b
     upstream's Hyprland layout.
 - `Directories.qml` wipes and recreates some cache dirs (cover art, booru previews, LaTeX) on every start. Don't
   store anything durable there.
+- **Icon theme:** it comes from the Qt platform theme, here `hyprqt6engine` (`QT_QPA_PLATFORMTHEME`, from uwsm's
+  env), which reads `icon_theme` in the `theme {}` block of `~/.config/hypr/hyprqt6engine.conf` (qt6ct's setting
+  doesn't apply). hyprqt6engine is an AUR package: after a Qt update it must be rebuilt
+  (`paru -S --rebuild hyprqt6engine`), or Qt skips it silently and only `hicolor` is searched, so most icons,
+  even `image-missing`, go missing. `QT_DEBUG_PLUGINS=1` shows "Ignoring QPA plugin due to mismatching Qt
+  versions". Don't hardcode a theme with `//@ pragma IconTheme`.
 - Config writes are whole-file: an external edit made while the shell is writing can be overwritten.
   `FileView` watches the file and reloads on change.
 - Upstream comments and docs may still mention `~/.config/illogical-impulse` or `~/.config/quickshell/ii`. Trust

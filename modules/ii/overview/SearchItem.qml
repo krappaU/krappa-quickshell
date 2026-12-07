@@ -20,6 +20,16 @@ RippleButton {
     property string itemName: entry?.name ?? ""
     property var iconType: entry?.iconType
     property string iconName: entry?.iconName ?? ""
+
+    // A desktop entry's icon: a theme icon name or a file path. "" when the theme lacks the name, so callers
+    // can fall back (a missing name would otherwise draw the theme's placeholder pattern)
+    function systemIconSource(name) {
+        const value = String(name ?? "");
+        if (value.length === 0) return "";
+        if (value.startsWith("/")) return `file://${value}`;
+        if (/^(file|image|qrc|https?):/.test(value)) return value;
+        return Quickshell.iconPath(value, true);
+    }
     property var itemExecute: entry?.execute
     property var fontType: switch(entry?.fontType) {
         case LauncherSearchResult.FontType.Monospace:
@@ -151,7 +161,7 @@ RippleButton {
         Component {
             id: iconImageComponent
             IconImage {
-                source: Quickshell.iconPath(root.iconName, "image-missing")
+                source: root.systemIconSource(root.iconName) || Quickshell.iconPath("image-missing")
                 width: 35
                 height: 35
             }
@@ -260,6 +270,10 @@ RippleButton {
                     required property var modelData
                     property var iconType: modelData.iconType
                     property string iconName: modelData.iconName ?? ""
+                    // An action's icon often isn't in the theme (e.g. Nextcloud's Quit action wants "nextcloud"):
+                    // use the app's own icon then, else a symbol
+                    readonly property string systemIconSource: iconType !== LauncherSearchResult.IconType.System ? ""
+                        : root.systemIconSource(iconName) || (root.iconType === LauncherSearchResult.IconType.System ? root.systemIconSource(root.iconName) : "")
                     implicitHeight: 34
                     implicitWidth: 34
 
@@ -271,18 +285,18 @@ RippleButton {
                         anchors.centerIn: parent
                         Loader {
                             anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.Material || actionButton.iconName === ""
+                            active: actionButton.iconType === LauncherSearchResult.IconType.Material || actionButton.systemIconSource === ""
                             sourceComponent: MaterialSymbol {
-                                text: actionButton.iconName || "video_settings"
+                                text: (actionButton.iconType === LauncherSearchResult.IconType.Material && actionButton.iconName) || "video_settings"
                                 font.pixelSize: Appearance.font.pixelSize.hugeass
                                 color: Appearance.m3colors.m3onSurface
                             }
                         }
                         Loader {
                             anchors.centerIn: parent
-                            active: actionButton.iconType === LauncherSearchResult.IconType.System && actionButton.iconName !== ""
+                            active: actionButton.systemIconSource !== ""
                             sourceComponent: IconImage {
-                                source: Quickshell.iconPath(actionButton.iconName)
+                                source: actionButton.systemIconSource
                                 implicitSize: 20
                             }
                         }
