@@ -30,10 +30,10 @@ Item {
         messageInputField.forceActiveFocus();
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
-                messageListView.contentY = Math.max(0, messageListView.contentY - messageListView.height / 2);
+                messageListView.smoothScrollBy(-messageListView.height / 2);
                 event.accepted = true;
             } else if (event.key === Qt.Key_PageDown) {
-                messageListView.contentY = Math.min(messageListView.contentHeight - messageListView.height / 2, messageListView.contentY + messageListView.height / 2);
+                messageListView.smoothScrollBy(messageListView.height / 2);
                 event.accepted = true;
             }
         }
@@ -213,7 +213,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         }
 
         // Always scroll to bottom when user sends a message
-        messageListView.positionViewAtEnd();
+        messageListView.followOutput = true;
+        messageListView.scrollToEnd();
     }
 
     Process {
@@ -363,15 +364,42 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 touchpadScrollFactor: Config.options.interactions.scrolling.touchpadScrollFactor * 1.4
                 mouseScrollFactor: Config.options.interactions.scrolling.mouseScrollFactor * 1.4
 
-                property int lastResponseLength: 0
+                // Keep every message instantiated: with variable-height delegates created and destroyed while
+                // scrolling, ListView keeps re-estimating its content height and the view jumps
+                cacheBuffer: 100000
+
+                // Follow streaming output while the view is at the bottom; stop once the user scrolls up.
+                // Tracked as a flag: atYEnd is already false by the time contentHeightChanged arrives for
+                // a chunk taller than the end tolerance, which used to make auto-scroll give up.
+                property bool followOutput: true
+                property bool autoScrolling: false
+                function scrollToEnd() {
+                    if (smoothScrolling || dragging) return; // The user is scrolling: don't yank the view
+                    autoScrolling = true;
+                    positionViewAtEnd();
+                    autoScrolling = false;
+                }
+                function updateFollowOutput() {
+                    followOutput = contentY >= maxContentY() - 2;
+                }
+                // Only user scrolling changes followOutput, not layout (e.g. the view getting its size)
+                onContentYChanged: {
+                    if (!autoScrolling && (moving || smoothScrolling)) updateFollowOutput();
+                }
+                onUserScrolled: updateFollowOutput()
+                onMovementEnded: updateFollowOutput()
                 onContentHeightChanged: {
-                    if (atYEnd)
-                        Qt.callLater(positionViewAtEnd);
+                    if (followOutput)
+                        Qt.callLater(scrollToEnd);
                 }
                 onCountChanged: {
                     // Auto-scroll when new messages are added
-                    if (atYEnd)
-                        Qt.callLater(positionViewAtEnd);
+                    if (followOutput)
+                        Qt.callLater(scrollToEnd);
+                }
+                onHeightChanged: {
+                    if (followOutput)
+                        Qt.callLater(scrollToEnd);
                 }
 
                 add: null // Prevent function calls from being janky

@@ -127,11 +127,11 @@ Item {
         if (event.modifiers === Qt.NoModifier) {
             if (event.key === Qt.Key_PageUp) {
                 if (booruResponseListView.atYBeginning) return;
-                booruResponseListView.contentY = Math.max(0, booruResponseListView.contentY - root.pageKeyScrollAmount)
+                booruResponseListView.smoothScrollBy(-root.pageKeyScrollAmount)
                 event.accepted = true
             } else if (event.key === Qt.Key_PageDown) {
                 if (booruResponseListView.atYEnd) return;
-                booruResponseListView.contentY = Math.min(booruResponseListView.contentHeight, booruResponseListView.contentY + root.pageKeyScrollAmount)
+                booruResponseListView.smoothScrollBy(root.pageKeyScrollAmount)
                 event.accepted = true
             }
         }
@@ -183,7 +183,7 @@ Item {
                     function onResponsesChanged() {
                         if (root.responses.length > booruResponseListView.lastResponseLength) {
                             if (booruResponseListView.lastResponseLength > 0 && root.responses[booruResponseListView.lastResponseLength].provider != "system")
-                                booruResponseListView.contentY = booruResponseListView.contentY + root.scrollOnNewResponse
+                                booruResponseListView.smoothScrollBy(root.scrollOnNewResponse)
                             booruResponseListView.lastResponseLength = root.responses.length
                         }
                     }
