@@ -233,7 +233,8 @@ Singleton {
         "none": Translation.tr("Disable tools")
     }
 
-    // Model properties:
+    // Models come from the Claude CLI, the Ollama server and ai.extraModels (see rebuildModels()).
+    // Model properties (also the fields of an ai.extraModels entry):
     // - name: Name of the model
     // - icon: Icon name of the model
     // - description: Description of the model
@@ -243,103 +244,23 @@ Singleton {
     // - key_id: The identifier of the API key. Use the same identifier for models that can be accessed with the same key.
     // - key_get_link: Link to get an API key
     // - key_get_description: Description of pricing and how to get an API key
-    // - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
+    // - api_format: The API format of the model: "openai", "gemini", "mistral", "ollama" or "claude-cli". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
-    property var models: Config.options.policies.ai === 2 ? {} : {
-        "gemini-2.0-flash": aiModelComponent.createObject(this, {
-            "name": "Gemini 2.0 Flash",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nFast, can perform searches for up-to-date information"),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:streamGenerateContent",
-            "model": "gemini-2.0-flash",
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free. Data used for training.\n\n**Instructions**: Log into Google account, allow AI Studio to create Google Cloud project or whatever it asks, go back and click Get API key"),
-            "api_format": "gemini",
-        }),
-        "gemini-2.5-flash": aiModelComponent.createObject(this, {
-            "name": "Gemini 2.5 Flash",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nNewer model that's slower than its predecessor but should deliver higher quality answers"),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:streamGenerateContent",
-            "model": "gemini-2.5-flash",
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free. Data used for training.\n\n**Instructions**: Log into Google account, allow AI Studio to create Google Cloud project or whatever it asks, go back and click Get API key"),
-            "api_format": "gemini",
-        }),
-        "gemini-2.5-flash-pro": aiModelComponent.createObject(this, {
-            "name": "Gemini 2.5 Pro",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nGoogle's state-of-the-art multipurpose model that excels at coding and complex reasoning tasks."),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-pro:streamGenerateContent",
-            "model": "gemini-2.5-pro",
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free. Data used for training.\n\n**Instructions**: Log into Google account, allow AI Studio to create Google Cloud project or whatever it asks, go back and click Get API key"),
-            "api_format": "gemini",
-        }),
-        "gemini-2.5-flash-lite": aiModelComponent.createObject(this, {
-            "name": "Gemini 2.5 Flash-Lite",
-            "icon": "google-gemini-symbolic",
-            "description": Translation.tr("Online | Google's model\nA Gemini 2.5 Flash model optimized for cost-efficiency and high throughput."),
-            "homepage": "https://aistudio.google.com",
-            "endpoint": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:streamGenerateContent",
-            "model": "gemini-2.5-flash-lite",
-            "requires_key": true,
-            "key_id": "gemini",
-            "key_get_link": "https://aistudio.google.com/app/apikey",
-            "key_get_description": Translation.tr("**Pricing**: free. Data used for training.\n\n**Instructions**: Log into Google account, allow AI Studio to create Google Cloud project or whatever it asks, go back and click Get API key"),
-            "api_format": "gemini",
-        }),
-        "mistral-medium-3": aiModelComponent.createObject(this, {
-            "name": "Mistral Medium 3",
-            "icon": "mistral-symbolic",
-            "description": Translation.tr("Online | %1's model | Delivers fast, responsive and well-formatted answers. Disadvantages: not very eager to do stuff; might make up unknown function calls").arg("Mistral"),
-            "homepage": "https://mistral.ai/news/mistral-medium-3",
-            "endpoint": "https://api.mistral.ai/v1/chat/completions",
-            "model": "mistral-medium-2505",
-            "requires_key": true,
-            "key_id": "mistral",
-            "key_get_link": "https://console.mistral.ai/api-keys",
-            "key_get_description": Translation.tr("**Instructions**: Log into Mistral account, go to Keys on the sidebar, click Create new key"),
-            "api_format": "mistral",
-        }),
-        "github-gpt-5-nano": aiModelComponent.createObject(this, {
-            "name": "GPT-5 Nano (GH Models)",
-            "icon": "github-symbolic",
-            "api_format": "openai",
-            "description": Translation.tr("Online via %1 | %2's model").arg("GitHub Models").arg("OpenAI"),
-            "homepage": "https://github.com/marketplace/models",
-            "endpoint": "https://models.inference.ai.azure.com/chat/completions",
-            "model": "gpt-5-nano",
-            "requires_key": true,
-            "key_id": "github",
-            "key_get_link": "https://github.com/settings/tokens",
-            "key_get_description": Translation.tr("**Pricing**: Free tier available with limited rates. See https://docs.github.com/en/billing/concepts/product-billing/github-models\n\n**Instructions**: Generate a GitHub personal access token with Models permission, then set as API key here\n\n**Note**: To use this you will have to set the temperature parameter to 1"),
-        }),
-        "openrouter-deepseek-r1": aiModelComponent.createObject(this, {
-            "name": "DeepSeek R1",
-            "icon": "deepseek-symbolic",
-            "description": Translation.tr("Online via %1 | %2's model").arg("OpenRouter").arg("DeepSeek"),
-            "homepage": "https://openrouter.ai/deepseek/deepseek-r1:free",
-            "endpoint": "https://openrouter.ai/api/v1/chat/completions",
-            "model": "deepseek/deepseek-r1:free",
-            "requires_key": true,
-            "key_id": "openrouter",
-            "key_get_link": "https://openrouter.ai/settings/keys",
-            "key_get_description": Translation.tr("**Pricing**: free. Data use policy varies depending on your OpenRouter account settings.\n\n**Instructions**: Log into OpenRouter account, go to Keys on the topright menu, click Create API Key"),
-        }),
-    }
+    property var models: ({})
     property var modelList: Object.keys(root.models)
-    property var currentModelId: Persistent.states?.ai?.model || modelList[0]
-    property var currentModel: models[currentModelId] || models[modelList[0]]
+    // The saved choice when it's available (it may not be, e.g. an online model under the local-only
+    // policy), else the first model that works without setting anything up (no API key needed, or one
+    // is set), else the first model. The saved choice is kept, so it comes back once available again.
+    readonly property string currentModelId: {
+        const saved = Persistent.states?.ai?.model ?? "";
+        if (root.modelList.includes(saved)) return saved;
+        const usable = root.modelList.find(id => {
+            const model = root.models[id];
+            return model && (!model.requires_key || (root.apiKeys[model.key_id]?.length ?? 0) > 0);
+        });
+        return usable ?? root.modelList[0] ?? "";
+    }
+    property var currentModel: models[currentModelId] ?? null
 
     property var apiStrategies: {
         "openai": openaiApiStrategy.createObject(this),
@@ -353,20 +274,126 @@ Singleton {
     property string pendingFilePath: ""
 
     Component.onCompleted: {
-        setModel(currentModelId, false, false); // Do necessary setup for model
-        if (Config.ready) {
-            findClaudeCli.running = true;
-            root.refreshOllamaModels();
-        }
+        if (Config.ready) root.startModelDiscovery();
     }
 
     Connections {
         target: Config
         function onReadyChanged() {
-            if (Config.ready) {
-                findClaudeCli.running = true;
-                root.refreshOllamaModels();
+            if (Config.ready) root.startModelDiscovery();
+        }
+    }
+
+    function startModelDiscovery() {
+        root.rebuildModels();
+        root.refreshModels();
+    }
+
+    // ------------------------------------------------------------------ model list
+    // `models` is rebuilt from its sources (the Claude CLI, the Ollama server and ai.extraModels) whenever one of them or a related config option changes, so no restart is needed.
+    property string claudeCliPath: ""
+    property var ollamaModelInfos: [] // Last list from the Ollama server
+    property string ollamaModelInfosHost: "" // The host that list came from
+    property var modelSources: ({}) // id -> "claude-cli", "ollama" or "extra"
+    property bool ollamaRefreshing: false
+    property bool ollamaRefreshQueued: false
+    property bool ollamaRefreshFeedback: false
+
+    onClaudeCliPathChanged: root.scheduleModelRebuild()
+
+    Timer {
+        id: modelRebuildTimer
+        interval: 100 // Coalesces the burst of changes a config file reload emits
+        onTriggered: root.rebuildModels()
+    }
+
+    function scheduleModelRebuild() {
+        if (Config.ready) modelRebuildTimer.restart();
+    }
+
+    Connections {
+        target: Config.options?.policies ?? null
+        function onAiChanged() { root.scheduleModelRebuild(); }
+    }
+    Connections {
+        target: Config.options?.ai ?? null
+        function onExtraModelsChanged() { root.scheduleModelRebuild(); }
+    }
+    Connections {
+        target: Config.options?.ai?.claudeCli ?? null
+        function onEnableChanged() { root.scheduleModelRebuild(); }
+        function onModelsChanged() { root.scheduleModelRebuild(); }
+        function onCommandChanged() { root.findClaudeCliAgain(); }
+    }
+    Connections {
+        target: Config.options?.ai?.ollama ?? null
+        function onHostChanged() { root.refreshOllamaModels(); }
+    }
+
+    // Re-checks the Claude CLI and re-syncs Ollama models. Runs when the sidebar opens and on /refresh.
+    function refreshModels(feedback = false) {
+        root.findClaudeCliAgain();
+        root.refreshOllamaModels(feedback);
+    }
+
+    function isLocalEndpoint(endpoint) {
+        return /^(https?:\/\/)?(localhost|127\.|\[::1\])/.test(String(endpoint ?? ""));
+    }
+
+    function rebuildModels() {
+        if (!Config.ready) return;
+        const onlineAllowed = Config.options.policies.ai !== 2;
+        const specs = {};
+        const sources = {};
+        const add = (id, source, data) => {
+            if (specs[id]) return; // Earlier sources win
+            specs[id] = data;
+            sources[id] = source;
+        };
+
+        if (onlineAllowed) {
+            const claudeCli = Config.options.ai.claudeCli;
+            if (root.claudeCliPath && claudeCli.enable) {
+                for (const alias of claudeCli.models ?? [])
+                    add(root.safeModelName(`claude-cli-${alias}`).toLowerCase(), "claude-cli", root.claudeCliModelData(alias));
             }
+        }
+        for (const info of root.ollamaModelInfos) add(root.safeModelName(info.name), "ollama", root.ollamaModelData(info));
+        for (const extra of Config.options.ai.extraModels ?? []) {
+            if (!extra?.model) continue;
+            if (!onlineAllowed && extra.api_format !== "ollama" && !root.isLocalEndpoint(extra.endpoint)) continue;
+            add(root.safeModelName(extra.model), "extra", extra);
+        }
+
+        // Update models that stay in place, create new ones, destroy the rest
+        const previous = root.models;
+        const previousId = root.currentModelId;
+        const previousName = previous[previousId]?.name ?? "";
+        const next = {};
+        for (const id in specs) {
+            let model = previous[id];
+            if (model && root.modelSources[id] === sources[id]) {
+                for (const key in specs[id]) {
+                    if (key in model && model[key] !== specs[id][key]) model[key] = specs[id][key];
+                }
+            } else {
+                model = root.aiModelComponent.createObject(root, specs[id]);
+            }
+            next[id] = model;
+        }
+        root.modelSources = sources;
+        root.models = next;
+        root.modelList = Object.keys(next);
+        for (const id in previous) {
+            if (next[id] !== previous[id]) previous[id].destroy();
+        }
+
+        // Not setModel(): a fallback shouldn't save itself as the choice or ask for an API key
+        root.currentModel = next[root.currentModelId] ?? null;
+        if (root.currentModelId !== previousId) root.tokenCount.contextLength = -1;
+        if (previousName && !next[previousId] && root.currentModel) {
+            root.addMessage(Translation.tr("%1 isn't available right now, so %2 is used instead. It comes back when it's available again.")
+                .arg(previousName).arg(root.currentModel.name), root.interfaceRole);
         }
     }
 
@@ -380,29 +407,34 @@ Singleton {
         property string configuredCommand: Config.options?.ai?.claudeCli?.command ?? ""
         command: ["bash", "-c", 'if [ -n "$1" ]; then cmd="${1/#\\~/$HOME}"; command -v "$cmd" || { [ -x "$cmd" ] && echo "$cmd"; }; else command -v claude || { [ -x "$HOME/.local/bin/claude" ] && echo "$HOME/.local/bin/claude"; }; fi', "find-claude", configuredCommand]
         stdout: StdioCollector {
-            onStreamFinished: root.addClaudeCliModels(text.trim())
+            onStreamFinished: root.claudeCliPath = text.trim()
         }
+        onRunningChanged: {
+            if (!running && findClaudeCli.runAgain) {
+                findClaudeCli.runAgain = false;
+                findClaudeCli.running = true;
+            }
+        }
+        property bool runAgain: false
     }
 
-    function addClaudeCliModels(cliPath) {
-        const options = Config.options?.ai?.claudeCli;
-        if (!cliPath || !options?.enable || Config.options.policies.ai !== 1) return;
-        for (const alias of options.models ?? []) {
-            const id = root.safeModelName(`claude-cli-${alias}`).toLowerCase();
-            if (root.models[id]) continue;
-            const prettyAlias = String(alias).charAt(0).toUpperCase() + String(alias).slice(1);
-            root.addModel(id, {
-                "name": `Claude ${prettyAlias} (CLI)`,
-                "icon": "spark-symbolic",
-                "description": Translation.tr("Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.").arg(alias),
-                "homepage": "https://claude.com/claude-code",
-                "endpoint": cliPath,
-                "model": alias,
-                "requires_key": false,
-                "api_format": "claude-cli",
-            });
-        }
-        root.updateDefaultModel();
+    function findClaudeCliAgain() {
+        if (findClaudeCli.running) findClaudeCli.runAgain = true;
+        else findClaudeCli.running = true;
+    }
+
+    function claudeCliModelData(alias) {
+        const prettyAlias = String(alias).charAt(0).toUpperCase() + String(alias).slice(1);
+        return {
+            "name": `Claude ${prettyAlias} (CLI)`,
+            "icon": "spark-symbolic",
+            "description": Translation.tr("Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.").arg(alias),
+            "homepage": "https://claude.com/claude-code",
+            "endpoint": root.claudeCliPath,
+            "model": alias,
+            "requires_key": false,
+            "api_format": "claude-cli",
+        };
     }
 
     function guessModelLogo(model) {
@@ -411,18 +443,6 @@ Singleton {
         if (model.includes("deepseek")) return "deepseek-symbolic";
         if (/^phi\d*:/i.test(model)) return "microsoft-symbolic";
         return "ollama-symbolic";
-    }
-
-    function loadExtraModels() {
-        if (!Config.ready) return;
-        (Config?.options.ai?.extraModels ?? []).forEach(model => {
-            const safeModelName = root.safeModelName(model["model"]);
-            // Only add if it doesn't already exist
-            if (!root.models[safeModelName]) {
-                root.addModel(safeModelName, model);
-            }
-        });
-        root.updateDefaultModel()
     }
 
     function guessModelName(model) {
@@ -438,16 +458,9 @@ Singleton {
         return result;
     }
 
-    function addModel(modelName, data) {
-        root.models[modelName] = aiModelComponent.createObject(this, data);
-    }
-
     OllamaClient {
         id: ollamaClient
     }
-    property var ollamaModelIds: []
-    property bool ollamaRefreshing: false
-
     function describeOllamaModel(info) {
         const details = [info.parameterSize, info.quantization].filter(text => text.length > 0);
         const capabilities = (info.capabilities ?? []).filter(capability => capability !== "completion");
@@ -456,55 +469,64 @@ Singleton {
         return Translation.tr("Local Ollama model | %1").arg(info.name) + (details.length > 0 ? `\n${details.join(" · ")}` : "");
     }
 
+    function ollamaModelData(info) {
+        return {
+            "name": guessModelName(info.name),
+            "icon": guessModelLogo(info.name),
+            "description": root.describeOllamaModel(info),
+            "homepage": `https://ollama.com/library/${info.name}`,
+            "endpoint": ollamaClient.chatEndpoint,
+            "model": info.name,
+            "requires_key": false,
+            "api_format": "ollama",
+            "capabilities": info.capabilities ?? [],
+        };
+    }
+
     /**
-     * Syncs the Ollama models with what the Ollama server has: adds new ones, updates existing ones
-     * and removes deleted ones (except the selected one). Runs at startup and when the sidebar opens.
+     * Syncs the Ollama models with what the Ollama server (ai.ollama.host) has. The selected model is
+     * kept even if it was deleted, so the chat doesn't switch models under you. Runs at startup, when the
+     * sidebar opens, on /refresh and when the host changes.
      */
     function refreshOllamaModels(feedback = false) {
-        if (root.ollamaRefreshing) return;
+        if (feedback) root.ollamaRefreshFeedback = true;
+        if (root.ollamaRefreshing) {
+            root.ollamaRefreshQueued = true; // e.g. the host changed while a fetch was running
+            return;
+        }
         root.ollamaRefreshing = true;
+        const host = ollamaClient.host;
         ollamaClient.fetchModels(list => {
+            const showFeedback = root.ollamaRefreshFeedback;
+            root.ollamaRefreshFeedback = false;
             root.ollamaRefreshing = false;
             if (list === null) {
-                if (feedback) root.addMessage(Translation.tr("Couldn't reach Ollama at %1").arg(ollamaClient.host), root.interfaceRole);
-                root.loadExtraModels();
-                return;
-            }
-            const ids = [];
-            let added = 0;
-            for (const info of list) {
-                const id = root.safeModelName(info.name);
-                const data = {
-                    "name": guessModelName(info.name),
-                    "icon": guessModelLogo(info.name),
-                    "description": root.describeOllamaModel(info),
-                    "homepage": `https://ollama.com/library/${info.name}`,
-                    "endpoint": ollamaClient.chatEndpoint,
-                    "model": info.name,
-                    "requires_key": false,
-                    "api_format": "ollama",
-                    "capabilities": info.capabilities ?? [],
-                };
-                const existing = root.models[id];
-                if (existing && root.ollamaModelIds.includes(id)) {
-                    for (const key in data) existing[key] = data[key];
-                } else if (!existing) {
-                    root.addModel(id, data);
-                    added++;
-                } else {
-                    continue; // An extra model with the same name: keep it
+                if (showFeedback) root.addMessage(Translation.tr("Couldn't reach Ollama at %1").arg(host), root.interfaceRole);
+                // Keep the last list only if it came from this host: Ollama may just be restarting
+                if (root.ollamaModelInfosHost !== host) {
+                    root.ollamaModelInfos = [];
+                    root.ollamaModelInfosHost = host;
+                    root.rebuildModels();
                 }
-                ids.push(id);
+            } else {
+                const previousNames = root.ollamaModelInfosHost === host ? root.ollamaModelInfos.map(info => info.name) : [];
+                const names = list.map(info => info.name);
+                const selected = root.ollamaModelInfos.find(info => root.safeModelName(info.name) === root.currentModelId);
+                if (selected && root.ollamaModelInfosHost === host && !names.includes(selected.name)) list.push(selected);
+                root.ollamaModelInfos = list;
+                root.ollamaModelInfosHost = host;
+                root.rebuildModels();
+                if (showFeedback) {
+                    const added = names.filter(name => !previousNames.includes(name)).length;
+                    const removed = previousNames.filter(name => !list.some(info => info.name === name)).length;
+                    root.addMessage(Translation.tr("Ollama at %1: %2 models (%3 new, %4 removed)")
+                        .arg(host).arg(names.length).arg(added).arg(removed), root.interfaceRole);
+                }
             }
-            const removed = root.ollamaModelIds.filter(id => !ids.includes(id) && id !== root.currentModelId);
-            for (const id of removed) {
-                root.models[id].destroy();
-                delete root.models[id];
+            if (root.ollamaRefreshQueued) {
+                root.ollamaRefreshQueued = false;
+                root.refreshOllamaModels();
             }
-            root.ollamaModelIds = [...ids, ...root.ollamaModelIds.filter(id => !ids.includes(id) && !removed.includes(id))];
-            root.loadExtraModels();
-            if (feedback) root.addMessage(Translation.tr("Ollama at %1: %2 models (%3 new, %4 removed)")
-                .arg(ollamaClient.host).arg(ids.length).arg(added).arg(removed.length), root.interfaceRole);
         });
     }
 
@@ -520,15 +542,6 @@ Singleton {
             root.addMessage(Translation.tr("This chat has used %1 of the %2 tokens of context %3 runs with. Once it's full, Ollama drops the oldest messages. Raise the context length in Settings → Services → AI, or start over with /clear.")
                 .arg(used).arg(contextLength).arg(model.name), root.interfaceRole);
         });
-    }
-
-    function updateDefaultModel() {
-        root.models = Object.assign({}, root.models); // Notify bindings that read models[...]
-        root.modelList = Object.keys(root.models);
-
-        if (root.modelList.includes(root.currentModelId)) {
-            root.setModel(root.currentModelId, false, false);
-        }
     }
 
     Process {
@@ -811,6 +824,10 @@ Singleton {
                 return;
             }
             const model = models[currentModelId];
+            if (!model) {
+                root.addMessage(Translation.tr("No model is available. Check the AI policy in Settings → General, or /refresh the model list."), root.interfaceRole);
+                return;
+            }
 
             // Fetch API keys if needed
             if (model?.requires_key && !KeyringStorage.loaded) KeyringStorage.fetchKeyringData();

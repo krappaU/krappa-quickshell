@@ -146,9 +146,9 @@ Item {
         },
         {
             name: "refresh",
-            description: Translation.tr("Reload the list of Ollama models"),
+            description: Translation.tr("Reload the model list (Ollama models, Claude CLI)"),
             execute: () => {
-                Ai.refreshOllamaModels(true);
+                Ai.refreshModels(true);
             }
         },
         {
@@ -242,11 +242,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         messageListView.scrollToEnd();
     }
 
-    // Pick up models pulled or deleted since the last look
+    // Pick up models pulled or deleted, or a Claude CLI installed, since the last look
     Connections {
         target: GlobalStates
         function onSidebarLeftOpenChanged() {
-            if (GlobalStates.sidebarLeftOpen) Ai.refreshOllamaModels();
+            if (GlobalStates.sidebarLeftOpen) Ai.refreshModels();
         }
     }
 
@@ -889,8 +889,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 ApiInputBoxIndicator {
                     // Model indicator
                     icon: "api"
-                    text: Ai.currentModel.name
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.currentModel.name).arg(root.commandPrefix)
+                    text: Ai.currentModel?.name ?? Translation.tr("No model")
+                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.currentModel?.name ?? Translation.tr("No model")).arg(root.commandPrefix)
                 }
 
                 ApiInputBoxIndicator {

@@ -162,8 +162,22 @@ Know these before porting upstream code or "fixing" something back to upstream b
   terminal apps go through zsh.
 - **AI** (`services/Ai.qml`): the default tool is `"none"` (`d078b8b`). Ollama models and `ai.extraModels` load
   after the Ollama list finishes (`loadExtraModels`/`updateDefaultModel`), so a persisted model selection
-  survives. `updateDefaultModel` reassigns `models` so bindings that read `models[...]` update. The request
-  runner process uses zsh.
+  survives. The request runner process uses zsh.
+  - **Model list:** there are no hardcoded models: upstream's Gemini, Mistral, GitHub Models and OpenRouter
+    entries were removed, and the `ai.extraModels` default is empty (an example is in a comment in
+    `Config.qml`). `rebuildModels()` assembles `models` from three sources, in this priority: Claude CLI models
+    (`claudeCliPath`), the last Ollama list (`ollamaModelInfos`) and `ai.extraModels`. The Gemini, OpenAI and
+    Mistral strategies stay, for extra models.
+    - It runs whenever a source or a related option changes (`policies.ai`, `ai.claudeCli.*`,
+      `ai.ollama.host`, `ai.extraModels`, debounced by `modelRebuildTimer`), so none of these need a restart.
+    - Objects of models that stay are updated in place, new ones are created, removed ones destroyed.
+    - Under the local-only policy (`policies.ai === 2`) only Ollama models and extra models with a local
+      endpoint are listed.
+    - `currentModelId` is the saved choice (`Persistent.states.ai.model`) when it's listed. Otherwise it's the
+      first model usable as-is (no key needed, or a key set), and the saved choice comes back once it's listed
+      again. Rebuilds don't call `setModel()`.
+    - `refreshModels()` re-checks the Claude CLI and re-syncs Ollama. It runs when the left sidebar opens and
+      on `/refresh`.
   - `/stop` (or the send button, which turns into a stop button while a reply streams in) kills the request's
     whole process tree and keeps the partial reply. It also stops a running `run_shell_command`.
   - `/effort` sets `ai.claudeCli.effort` or `ai.ollama.think`, depending on the current model.
@@ -173,7 +187,7 @@ Know these before porting upstream code or "fixing" something back to upstream b
   Ollama models use the native `/api/chat` (`api_format: "ollama"`), not `/v1/chat/completions`.
   - Models come from `/api/tags` over HTTP (host: `ai.ollama.host`, else `$OLLAMA_HOST`, else localhost:11434), with
     their capabilities. Tools and `think` are only sent to models that list them, since Ollama rejects them
-    otherwise. The list re-syncs when the left sidebar opens and with `/refresh`.
+    otherwise. The list re-syncs when the left sidebar opens, with `/refresh` and when `ai.ollama.host` changes.
   - Options: `contextLength` (`num_ctx`), `keepAlive`, `think` (off/low/medium/high). After each reply `/api/ps`
     gives the context the loaded model runs with. At 90% full the chat shows a warning, since Ollama silently drops
     the oldest messages.

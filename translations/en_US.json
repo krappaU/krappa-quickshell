@@ -609,12 +609,12 @@
   "Battery full": "Battery full",
   "Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.": "Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.",
   "Claude Code CLI models": "Claude Code CLI models",
-  "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart.": "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart.",
+  "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key.": "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key.",
   "Attach a file. Works with Gemini, Claude CLI models and (images only) Ollama models.": "Attach a file. Works with Gemini, Claude CLI models and (images only) Ollama models.",
   "Stop the response being generated": "Stop the response being generated",
   "Nothing to stop": "Nothing to stop",
   "Set the effort (thinking) level: Claude CLI and Ollama models": "Set the effort (thinking) level: Claude CLI and Ollama models",
-  "Reload the list of Ollama models": "Reload the list of Ollama models",
+  "Reload the model list (Ollama models, Claude CLI)": "Reload the model list (Ollama models, Claude CLI)",
   "%1: %2% used, resets %3": "%1: %2% used, resets %3",
   "default": "default",
   "Effort (thinking level)\nChange with /effort LEVEL": "Effort (thinking level)\nChange with /effort LEVEL",
@@ -649,5 +649,8 @@
   "Effort set to %1": "Effort set to %1",
   "%1 doesn't support thinking, so this applies to other models only": "%1 doesn't support thinking, so this applies to other models only",
   "Stopped": "Stopped",
-  "Set %1 to %2": "Set %1 to %2"
+  "Set %1 to %2": "Set %1 to %2",
+  "%1 isn't available right now, so %2 is used instead. It comes back when it's available again.": "%1 isn't available right now, so %2 is used instead. It comes back when it's available again.",
+  "No model is available. Check the AI policy in Settings → General, or /refresh the model list.": "No model is available. Check the AI policy in Settings → General, or /refresh the model list.",
+  "No model": "No model"
 }
