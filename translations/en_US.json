@@ -606,5 +606,8 @@
   "Recognize music": "Recognize music",
   "Stroke width": "Stroke width",
   "Use varying shapes for password characters": "Use varying shapes for password characters",
-  "Battery full": "Battery full"
+  "Battery full": "Battery full",
+  "Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.": "Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.",
+  "Claude Code CLI models": "Claude Code CLI models",
+  "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart.": "Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart."
 }

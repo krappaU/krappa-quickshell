@@ -10,8 +10,8 @@ import QtQuick
 import qs.services.ai
 
 /**
- * Basic service to handle LLM chats. Supports Google's and OpenAI's API formats.
- * Supports Gemini and OpenAI models.
+ * Basic service to handle LLM chats. Supports Google's, OpenAI's and Mistral's API formats,
+ * plus the local Claude Code CLI (`claude -p`, see ai/ClaudeCliStrategy.qml).
  * Limitations:
  * - For now functions only work with Gemini API format
  */
@@ -23,6 +23,7 @@ Singleton {
     property Component geminiApiStrategy: GeminiApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
+    property Component claudeCliStrategy: ClaudeCliStrategy {}
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
 
@@ -233,7 +234,12 @@ Singleton {
             ],
             "search": [],
             "none": [],
-        }
+        },
+        // Claude Code CLI: "search" enables its WebSearch/WebFetch tools (see ClaudeCliStrategy)
+        "claude-cli": {
+            "search": [],
+            "none": [],
+        },
     }
     property list<var> availableTools: Object.keys(root.tools?.[models[currentModelId]?.api_format] || {})
     property var toolDescriptions: {
@@ -354,6 +360,7 @@ Singleton {
         "openai": openaiApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
+        "claude-cli": claudeCliStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
     property string requestScriptFilePath: "/tmp/quickshell/ai/request.sh"
@@ -361,6 +368,51 @@ Singleton {
 
     Component.onCompleted: {
         setModel(currentModelId, false, false); // Do necessary setup for model
+        if (Config.ready) findClaudeCli.running = true;
+    }
+
+    Connections {
+        target: Config
+        function onReadyChanged() {
+            if (Config.ready) findClaudeCli.running = true;
+        }
+    }
+
+    /**
+     * Claude Code CLI models (ai.claudeCli in the config): use the `claude` login (e.g. a Pro
+     * subscription) instead of an API key. Only added when the binary is found. The shell's
+     * systemd PATH usually lacks ~/.local/bin, so look there too.
+     */
+    Process {
+        id: findClaudeCli
+        property string configuredCommand: Config.options?.ai?.claudeCli?.command ?? ""
+        command: ["bash", "-c", 'if [ -n "$1" ]; then cmd="${1/#\\~/$HOME}"; command -v "$cmd" || { [ -x "$cmd" ] && echo "$cmd"; }; else command -v claude || { [ -x "$HOME/.local/bin/claude" ] && echo "$HOME/.local/bin/claude"; }; fi', "find-claude", configuredCommand]
+        stdout: StdioCollector {
+            onStreamFinished: root.addClaudeCliModels(text.trim())
+        }
+    }
+
+    function addClaudeCliModels(cliPath) {
+        const options = Config.options?.ai?.claudeCli;
+        if (!cliPath || !options?.enable || Config.options.policies.ai !== 1) return;
+        const effort = options.effort ?? "";
+        for (const alias of options.models ?? []) {
+            const id = root.safeModelName(`claude-cli-${alias}`).toLowerCase();
+            if (root.models[id]) continue;
+            const prettyAlias = String(alias).charAt(0).toUpperCase() + String(alias).slice(1);
+            root.addModel(id, {
+                "name": `Claude ${prettyAlias} (CLI)`,
+                "icon": "spark-symbolic",
+                "description": Translation.tr("Claude Code CLI | Uses your Claude subscription login, no API key needed.\nModel alias: %1. Temperature isn't used.").arg(alias),
+                "homepage": "https://claude.com/claude-code",
+                "endpoint": cliPath,
+                "model": alias,
+                "requires_key": false,
+                "api_format": "claude-cli",
+                "extraParams": { "effort": effort },
+            });
+        }
+        root.updateDefaultModel();
     }
 
     function guessModelLogo(model) {
@@ -640,6 +692,9 @@ Singleton {
         property list<string> baseCommand: ["zsh"]
         property AiMessageData message
         property ApiStrategy currentStrategy
+        // A response counts as finished when its last line arrives, which can be a moment before
+        // the process exits (noticeably so for the Claude CLI). Requests made in that window wait.
+        property bool requestQueued: false
 
         function markDone() {
             requester.message.done = true;
@@ -652,6 +707,10 @@ Singleton {
         }
 
         function makeRequest() {
+            if (requester.running) {
+                requester.requestQueued = true;
+                return;
+            }
             const model = models[currentModelId];
 
             // Fetch API keys if needed
@@ -665,9 +724,10 @@ Singleton {
 
             /* Build endpoint, request data */
             const endpoint = root.currentApiStrategy.buildEndpoint(model);
+            const attachedFilePath = root.pendingFilePath;
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format][root.currentTool], root.pendingFilePath);
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format]?.[root.currentTool] ?? [], root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
             let requestHeaders = {
@@ -710,13 +770,15 @@ Singleton {
                 root.pendingFilePath = ""
             }
 
-            /* Create command string */
-            let scriptRequestContent = ""
-            scriptRequestContent += `curl --no-buffer "${endpoint}"`
-                + ` ${headerString}`
-                + (authHeader ? ` ${authHeader}` : "")
-                + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`
-                + "\n"
+            /* Create command string: the strategy's own (e.g. a CLI), else curl */
+            let scriptRequestContent = requester.currentStrategy.buildRequestScript(model, filteredMessageArray, root.systemPrompt, root.currentTool, attachedFilePath)
+            if (!scriptRequestContent) {
+                scriptRequestContent = `curl --no-buffer "${endpoint}"`
+                    + ` ${headerString}`
+                    + (authHeader ? ` ${authHeader}` : "")
+                    + ` --data '${CF.StringUtils.shellSingleQuoteEscape(JSON.stringify(data))}'`
+                    + "\n"
+            }
 
             /* Send the request */
             const scriptContent = requester.currentStrategy.finalizeScriptContent(scriptShebang + scriptFileSetupContent + scriptRequestContent)
@@ -771,6 +833,11 @@ Singleton {
             // Handle error responses
             if (requester.message.content.includes("API key not valid")) {
                 root.addApiKeyAdvice(models[requester.message.model]);
+            }
+
+            if (requester.requestQueued) {
+                requester.requestQueued = false;
+                requester.makeRequest();
             }
         }
     }

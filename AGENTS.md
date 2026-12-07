@@ -163,6 +163,19 @@ Know these before porting upstream code or "fixing" something back to upstream b
 - **AI** (`services/Ai.qml`): the default tool is `"none"` (`d078b8b`). Ollama models and `ai.extraModels` load
   after the Ollama list finishes (`loadExtraModels`/`updateDefaultModel`), so a persisted model selection
   survives. The request runner process uses zsh.
+- **Claude Code CLI models** (`services/ai/ClaudeCliStrategy.qml`, `ai.claudeCli` in the config): when the `claude`
+  binary is found (on `PATH`, then `~/.local/bin`; the systemd unit's `PATH` lacks the latter), `Ai.qml` adds
+  `claude-cli-<alias>` models (sonnet, opus, haiku by default) with `api_format: "claude-cli"`. They run
+  `claude -p --output-format stream-json` with the CLI's own login (a Claude subscription, no API key). The model's
+  `endpoint` holds the binary's path.
+  - Strategies can return a whole request script from `buildRequestScript()` instead of the default `curl`.
+  - Requests are stateless: earlier turns go into the prompt inside `<conversation_history>`.
+  - Settings sources (and their hooks), MCP servers, slash commands and session saving are off. The script runs in
+    `/tmp/quickshell/ai/claude-cli`.
+  - Tools: the `search` tool enables `WebSearch`/`WebFetch`, and attached files get `Read` limited to their exact
+    paths. Thinking and tool activity go into `<think>` blocks.
+  - Requests made while the previous process is still exiting are queued (`requester.requestQueued`) instead of
+    being lost.
 - **Smaller tweaks:** the To-Do section of the bar clock popup (`ClockWidgetPopup.qml`) is commented out.
   `ScreenCorners` uses `required property var screen`. `a19028f` silenced assorted QML warnings and debug logs
   in common widgets, regionSelector, waffle screenSnip and several services.

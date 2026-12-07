@@ -22,6 +22,18 @@ ContentPage {
                 });
             }
         }
+
+        ConfigSwitch {
+            buttonIcon: "terminal"
+            text: Translation.tr("Claude Code CLI models")
+            checked: Config.options.ai.claudeCli.enable
+            onCheckedChanged: {
+                Config.options.ai.claudeCli.enable = checked;
+            }
+            StyledToolTip {
+                text: Translation.tr("Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart.")
+            }
+        }
     }
 
     ContentSection {
