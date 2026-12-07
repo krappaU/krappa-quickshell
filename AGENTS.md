@@ -189,9 +189,10 @@ Know these before porting upstream code or "fixing" something back to upstream b
     dispatcher. `-- [hidden]` hides a bind. Descriptions for `quickshell:` globals are read from the
     `GlobalShortcut` declarations in this repo. Preview the output with
     `scripts/hyprland/get_keybinds_lua.py | python -m json.tool`.
-  - `services/Emojis.qml` still expects `~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh`, and `switchwall.sh`
-    writes its video-wallpaper restore script to `~/.config/hypr/custom/scripts/`. Both are upstream's Hyprland
-    layout.
+  - Emoji search: `services/Emojis.qml` reads `assets/emojis.txt`, the data section of upstream's
+    `hypr/hyprland/scripts/fuzzel-emoji.sh` vendored into this repo. Entries start after `### DATA ###`.
+  - `switchwall.sh` still writes its video-wallpaper restore script to `~/.config/hypr/custom/scripts/`, which is
+    upstream's Hyprland layout.
 - `Directories.qml` wipes and recreates some cache dirs (cover art, booru previews, LaTeX) on every start. Don't
   store anything durable there.
 - Config writes are whole-file: an external edit made while the shell is writing can be overwritten.

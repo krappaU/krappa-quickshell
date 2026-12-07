@@ -8,11 +8,13 @@ import Quickshell
 import Quickshell.Io
 
 /**
- * Emojis.
+ * Emojis for the launcher's emoji search.
+ * The list is assets/emojis.txt (vendored from upstream's hypr/hyprland/scripts/fuzzel-emoji.sh,
+ * so it doesn't depend on the Hyprland dotfiles). Entries start after the "### DATA ###" line.
  */
 Singleton {
     id: root
-    property string emojiScriptPath: `${Directories.config}/hypr/hyprland/scripts/fuzzel-emoji.sh`
+    property string emojiFilePath: `${Directories.assetsPath}/emojis.txt`
 	property string lineBeforeData: "### DATA ###"
     property list<var> list
     readonly property var preparedEntries: list.map(a => ({
@@ -55,7 +57,7 @@ Singleton {
 
     FileView { 
         id: emojiFileView
-        path: Qt.resolvedUrl(root.emojiScriptPath)
+        path: Qt.resolvedUrl(root.emojiFilePath)
         onLoadedChanged: {
             const fileContent = emojiFileView.text()
             root.updateEmojis(fileContent)
