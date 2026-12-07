@@ -177,11 +177,21 @@ Know these before porting upstream code or "fixing" something back to upstream b
   keyring name, update `paths.sh`, `Directories.qml` and `KeyringStorage.qml` together.
 - **Keyring fallback:** `shell_keyring_lookup` (used by `try_lookup.sh` and the Gemini scripts) reads the
   `krappa-quickshell` item and falls back to the legacy `illogical-impulse` item.
-- **The Hyprland config isn't upstream's.** The author's Hyprland config is split into Lua files
-  (`~/.config/hypr/hyprland/*.lua`). `services/HyprlandKeybinds.qml`, which feeds the cheatsheet, parses
-  `~/.config/hypr/hyprland/keybinds.conf` and `~/.config/hypr/custom/keybinds.conf`. `services/Emojis.qml`
-  expects `~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh`. Neither exists in that setup. `switchwall.sh` also writes its
-  video-wallpaper restore script to `~/.config/hypr/custom/scripts/`, which is upstream's Hyprland layout.
+- **The Hyprland config isn't upstream's.** The author's Hyprland config is Lua: `~/.config/hypr/hyprland.lua`
+  plus `require()`d modules in `~/.config/hypr/hyprland/*.lua`.
+  - Cheatsheet keybinds: `services/HyprlandKeybinds.qml` merges upstream's `keybinds.conf` parser
+    (`get_keybinds.py`) with a Lua one. `get_keybinds_lua.py` runs `dump_lua_binds.lua`, which needs a `lua`
+    interpreter (5.1+ or LuaJIT). It evaluates `hyprland.lua` in a sandbox with a mock `hl` API: no io/os
+    access, and every `hl.*` call except `hl.bind` is a no-op. Each `hl.bind` is recorded with its file and line.
+    Sections come from `-- #! Column` / `-- ##! Section` comments if the config has any, and otherwise from the
+    plain comment line above each group of binds, packed into 4 columns. Descriptions come from a trailing
+    `-- text` on the `hl.bind(` line or a `{ description = "..." }` option, else they're generated from the
+    dispatcher. `-- [hidden]` hides a bind. Descriptions for `quickshell:` globals are read from the
+    `GlobalShortcut` declarations in this repo. Preview the output with
+    `scripts/hyprland/get_keybinds_lua.py | python -m json.tool`.
+  - `services/Emojis.qml` still expects `~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh`, and `switchwall.sh`
+    writes its video-wallpaper restore script to `~/.config/hypr/custom/scripts/`. Both are upstream's Hyprland
+    layout.
 - `Directories.qml` wipes and recreates some cache dirs (cover art, booru previews, LaTeX) on every start. Don't
   store anything durable there.
 - Config writes are whole-file: an external edit made while the shell is writing can be overwritten.
