@@ -50,6 +50,8 @@ Rectangle {
 
         root.editing = false
         root.messageData.content = newContent;
+        root.messageData.rawContent = newContent; // What's sent to the model and saved
+        Ai.scheduleSessionSave();
     }
 
     Keys.onPressed: (event) => {

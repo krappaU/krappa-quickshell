@@ -178,6 +178,23 @@ Know these before porting upstream code or "fixing" something back to upstream b
       again. Rebuilds don't call `setModel()`.
     - `refreshModels()` re-checks the Claude CLI and re-syncs Ollama. It runs when the left sidebar opens and
       on `/refresh`.
+  - **Chat sessions** (`services/ai/ChatSessionStore.qml`, `aiChat/ChatHistoryPanel.qml`): every chat is saved as
+    it goes to `<state>/user/ai/sessions/<id>.json` (title, `titleSource`, created/updated, last model, messages).
+    The shell keeps and resends the messages, so this works the same for every provider.
+    - Saves are debounced (`scheduleSessionSave()`) after a user message, a finished reply, a removed or edited
+      message. Interface notes and empty chats aren't saved. The title comes from the first user message until
+      renamed.
+    - The session list is read from the files at startup (`jq` per file, no index). Writes are queued, coalesced
+      per file and atomic.
+    - `Persistent.states.ai.session` is the open chat; it's reopened at startup and on hot reload. Opening a chat
+      switches to its last model if that model is listed.
+    - UI: history and new-chat buttons in the chat's top corners. The history panel has search, rename and delete
+      (which asks for a second click). Commands: `/new` (and `/clear`, Ctrl+Shift+O) starts a new chat and keeps
+      the old one, `/history`, `/rename TITLE`.
+    - `/save NAME` and `/load NAME` still export and import named chats in `<state>/user/ai/chats`; a loaded chat
+      continues as a new session. The auto-saved `lastSession` file is gone. Old chat files were imported once as
+      sessions (marker: `sessions/.imported-chats`).
+    - Editing a message updates `rawContent` too, so the model sees the edit and it's saved.
   - `/stop` (or the send button, which turns into a stop button while a reply streams in) kills the request's
     whole process tree and keeps the partial reply. It also stops a running `run_shell_command`.
   - `/effort` sets `ai.claudeCli.effort` or `ai.ollama.think`, depending on the current model.

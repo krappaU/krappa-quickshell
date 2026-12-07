@@ -19,6 +19,12 @@ Item {
 
     property var suggestionQuery: ""
     property var suggestionList: []
+    property bool historyShown: false
+
+    function closeHistory() {
+        root.historyShown = false;
+        messageInputField.forceActiveFocus();
+    }
 
     onFocusChanged: focus => {
         if (focus) {
@@ -38,7 +44,7 @@ Item {
             }
         }
         if ((event.modifiers & Qt.ControlModifier) && (event.modifiers & Qt.ShiftModifier) && event.key === Qt.Key_O) {
-            Ai.clearMessages();
+            Ai.newChat();
         }
     }
 
@@ -121,9 +127,37 @@ Item {
         },
         {
             name: "clear",
-            description: Translation.tr("Clear chat history"),
+            description: Translation.tr("Start a new chat (this one stays in the history)"),
             execute: () => {
-                Ai.clearMessages();
+                Ai.newChat();
+            }
+        },
+        {
+            name: "new",
+            description: Translation.tr("Start a new chat (this one stays in the history)"),
+            execute: () => {
+                Ai.newChat();
+            }
+        },
+        {
+            name: "history",
+            description: Translation.tr("Show saved chats"),
+            execute: () => {
+                root.historyShown = true;
+            }
+        },
+        {
+            name: "rename",
+            description: Translation.tr("Rename this chat"),
+            execute: args => {
+                const title = args.join(" ").trim();
+                if (title.length === 0) {
+                    Ai.addMessage(Translation.tr("Usage: %1rename TITLE").arg(root.commandPrefix), Ai.interfaceRole);
+                } else if (!Ai.currentSessionId) {
+                    Ai.addMessage(Translation.tr("This chat isn't saved yet: send a message first"), Ai.interfaceRole);
+                } else {
+                    Ai.renameSession(Ai.currentSessionId, title);
+                }
             }
         },
         {
@@ -351,7 +385,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 z: 1
                 target: statusBg
                 opacity: messageListView.atYBeginning ? 0 : 1
-                visible: opacity > 0
+                visible: opacity > 0 && !root.historyShown
                 Behavior on opacity {
                     animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
                 }
@@ -359,6 +393,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             Rectangle {
                 id: statusBg
                 z: 2
+                visible: !root.historyShown
                 anchors {
                     horizontalCenter: parent.horizontalCenter
                     top: parent.top
@@ -439,6 +474,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             ScrollEdgeFade {
                 z: 1
+                visible: !root.historyShown
                 target: messageListView
                 vertical: true
             }
@@ -446,6 +482,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             StyledListView { // Message list
                 id: messageListView
                 z: 0
+                visible: !root.historyShown
                 anchors.fill: parent
                 spacing: 10
                 popin: false
@@ -513,7 +550,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
 
             PagePlaceholder {
                 z: 2
-                shown: Ai.messageIDs.length === 0
+                shown: Ai.messageIDs.length === 0 && !root.historyShown
                 icon: "neurology"
                 title: Translation.tr("Large language models")
                 description: Translation.tr("Type /key to get started with online models\nCtrl+O to expand sidebar\nCtrl+P to pin sidebar\nCtrl+D to detach sidebar")
@@ -523,6 +560,39 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
             ScrollToBottomButton {
                 z: 3
                 target: messageListView
+                visible: opacity > 0 && !root.historyShown
+            }
+
+            ChatCornerButton { // Chat history
+                anchors {
+                    left: parent.left
+                    top: parent.top
+                    margins: 4
+                }
+                visible: !root.historyShown
+                symbol: "history"
+                tooltipText: Translation.tr("Chat history (%1history)").arg(root.commandPrefix)
+                onClicked: root.historyShown = !root.historyShown
+            }
+
+            ChatCornerButton { // New chat
+                anchors {
+                    right: parent.right
+                    top: parent.top
+                    margins: 4
+                }
+                visible: !root.historyShown
+                symbol: "edit_square"
+                tooltipText: Translation.tr("New chat (%1new)").arg(root.commandPrefix)
+                enabled: Ai.hasConversation()
+                onClicked: Ai.newChat()
+            }
+
+            ChatHistoryPanel {
+                z: 4
+                anchors.fill: parent
+                shown: root.historyShown
+                onCloseRequested: root.closeHistory()
             }
         }
 
@@ -813,8 +883,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             }
                             event.accepted = false; // No image, let text pasting proceed
                         } else if (event.key === Qt.Key_Escape) {
-                            // Esc to detach file
-                            if (Ai.pendingFilePath.length > 0) {
+                            // Esc closes the history, else detaches the file
+                            if (root.historyShown) {
+                                root.closeHistory();
+                                event.accepted = true;
+                            } else if (Ai.pendingFilePath.length > 0) {
                                 Ai.attachFile("");
                                 event.accepted = true;
                             } else {

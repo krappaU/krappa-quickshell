@@ -61,6 +61,7 @@ Singleton {
             property JsonObject ai: JsonObject {
                 property string model
                 property real temperature: 0.5
+                property string session // Id of the open chat session, reopened at startup
             }
 
             property JsonObject cheatsheet: JsonObject {

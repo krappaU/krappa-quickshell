@@ -97,6 +97,156 @@ Singleton {
     property list<var> promptFiles: [...defaultPrompts, ...userPrompts]
     property list<var> savedChats: []
 
+    // ------------------------------------------------------------------ chat sessions
+    // Every chat is saved as a session (see ai/ChatSessionStore.qml) as it goes, with any model.
+    // The shell keeps the messages and resends them, so sessions work the same for every provider.
+    ChatSessionStore {
+        id: sessionStore
+        onScanned: root.restoreSession()
+        onImported: count => root.addMessage(Translation.tr("Imported %1 saved chats into the chat history").arg(count), root.interfaceRole)
+    }
+    readonly property var sessions: sessionStore.sessions // Newest first
+    property string currentSessionId: "" // Empty until the new chat's first message
+    property string currentSessionTitle: ""
+    property string currentSessionTitleSource: "auto"
+    property real currentSessionCreated: 0
+    property bool sessionRestoreDone: false
+
+    Connections {
+        target: Persistent
+        function onReadyChanged() { root.restoreSession(); }
+    }
+
+    Timer {
+        id: sessionSaveTimer
+        interval: 400
+        onTriggered: root.saveCurrentSession()
+    }
+
+    function scheduleSessionSave() {
+        sessionSaveTimer.restart();
+    }
+
+    function flushSessionSave() {
+        if (sessionSaveTimer.running) {
+            sessionSaveTimer.stop();
+            root.saveCurrentSession();
+        }
+    }
+
+    // Saved: user and assistant turns and function output; not interface notes or a reply that never started
+    function sessionMessages() {
+        return root.chatToJson().filter((message, index) => {
+            if (message.role === root.interfaceRole) return false;
+            const original = root.messageByID[root.messageIDs[index]];
+            return !(message.role === "assistant" && !original.done && message.rawContent.length === 0);
+        });
+    }
+
+    function saveCurrentSession() {
+        const messages = root.sessionMessages();
+        if (!messages.some(message => message.role === "user")) return; // Nothing worth keeping yet
+        const now = Date.now();
+        if (!root.currentSessionId) root.currentSessionId = `${now.toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
+        if (!root.currentSessionCreated) root.currentSessionCreated = now;
+        if (root.currentSessionTitleSource !== "user") {
+            const firstUserMessage = messages.find(message => message.role === "user")?.rawContent ?? "";
+            root.currentSessionTitle = sessionStore.titleFor(firstUserMessage) || Translation.tr("Chat from %1").arg(Qt.formatDateTime(new Date(root.currentSessionCreated), "ddd d MMM hh:mm"));
+        }
+        sessionStore.write({
+            id: root.currentSessionId,
+            title: root.currentSessionTitle,
+            titleSource: root.currentSessionTitleSource,
+            created: root.currentSessionCreated,
+            updated: now,
+            model: root.currentModelId,
+            messages: messages,
+        });
+        if (Persistent.ready) Persistent.states.ai.session = root.currentSessionId;
+    }
+
+    // Leaves the current chat (it's already saved, or saved now) for an empty one
+    function newChat() {
+        if (root.responding) root.stopResponse();
+        root.flushSessionSave();
+        root.clearMessages();
+        root.currentSessionId = "";
+        root.currentSessionTitle = "";
+        root.currentSessionTitleSource = "auto";
+        root.currentSessionCreated = 0;
+        if (Persistent.ready) Persistent.states.ai.session = "";
+    }
+
+    function openSession(id) {
+        if (id === root.currentSessionId) return;
+        sessionStore.read(id, session => {
+            if (!session) {
+                root.addMessage(Translation.tr("Couldn't open that chat: its file is missing or unreadable"), root.interfaceRole);
+                return;
+            }
+            root.newChat();
+            root.showSession(session);
+        });
+    }
+
+    function showSession(session) {
+        root.clearMessages();
+        const ids = [];
+        for (const message of session.messages ?? []) {
+            const aiMessage = root.aiMessageComponent.createObject(root, Object.assign({}, message, {
+                "content": message.rawContent ?? "",
+                "thinking": false,
+                "done": true,
+            }));
+            const id = root.idForMessage(aiMessage);
+            ids.push(id);
+            root.messageByID[id] = aiMessage;
+        }
+        root.messageIDs = ids;
+        root.currentSessionId = session.id;
+        root.currentSessionTitle = session.title ?? "";
+        root.currentSessionTitleSource = session.titleSource ?? "auto";
+        root.currentSessionCreated = session.created ?? Date.now();
+        if (Persistent.ready) Persistent.states.ai.session = session.id;
+        // Continue with the model the chat last used, if it's available
+        if (session.model && session.model !== root.currentModelId && root.modelList.includes(session.model))
+            root.setModel(session.model, false, true);
+    }
+
+    // At startup (and on hot reload), reopen the chat that was open
+    function restoreSession() {
+        if (root.sessionRestoreDone || !sessionStore.loaded || !Persistent.ready) return;
+        root.sessionRestoreDone = true;
+        const id = Persistent.states.ai.session;
+        if (!id || root.hasConversation() || !root.sessions.some(session => session.id === id)) return;
+        sessionStore.read(id, session => {
+            if (session && !root.hasConversation()) root.showSession(session);
+        });
+    }
+
+    function hasConversation() {
+        return root.messageIDs.some(id => root.messageByID[id]?.role !== root.interfaceRole);
+    }
+
+    function renameSession(id, title) {
+        const trimmed = String(title ?? "").replace(/\s+/g, " ").trim();
+        if (trimmed.length === 0) return;
+        if (id === root.currentSessionId) {
+            root.currentSessionTitle = trimmed;
+            root.currentSessionTitleSource = "user";
+            root.flushSessionSave();
+        }
+        sessionStore.rename(id, trimmed);
+    }
+
+    function deleteSession(id) {
+        if (id === root.currentSessionId) {
+            sessionSaveTimer.stop(); // Don't save it back
+            root.newChat();
+        }
+        sessionStore.remove(id);
+    }
+
     property var promptSubstitutions: {
         "{DISTRO}": SystemInfo.distroName,
         "{DATETIME}": `${DateTime.time}, ${DateTime.collapsedCalendarFormat}`,
@@ -626,6 +776,7 @@ Singleton {
         root.messageIDs.splice(index, 1);
         root.messageIDs = [...root.messageIDs];
         delete root.messageByID[id];
+        root.scheduleSessionSave();
     }
 
     function addApiKeyAdvice(model) {
@@ -814,7 +965,7 @@ Singleton {
                 root.postResponseHook();
                 root.postResponseHook = null; // Reset hook after use
             }
-            root.saveChat("lastSession")
+            root.scheduleSessionSave()
             root.responseFinished()
         }
 
@@ -979,6 +1130,7 @@ Singleton {
         if (message.length === 0) return;
         root.addMessage(message, "user");
         requester.makeRequest();
+        root.scheduleSessionSave(); // Keep the question even if the reply fails
     }
 
     function attachFile(filePath: string) {
@@ -1144,6 +1296,7 @@ Singleton {
      * @param chatName name of the chat
      */
     function loadChat(chatName) {
+        root.flushSessionSave();
         try {
             chatSaveFile.chatName = chatName.trim()
             chatSaveFile.reload()
@@ -1175,6 +1328,12 @@ Singleton {
                     "visibleToUser": message.visibleToUser,
                 });
             }
+            // Continue it as a new session
+            root.currentSessionId = "";
+            root.currentSessionTitle = chatName.trim();
+            root.currentSessionTitleSource = "user";
+            root.currentSessionCreated = 0;
+            root.scheduleSessionSave();
         } catch (e) {
             console.log("[AI] Could not load chat: ", e);
         } finally {
