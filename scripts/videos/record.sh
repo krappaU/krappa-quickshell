@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 
-CONFIG_FILE="$HOME/.config/illogical-impulse/config.json"
+source "$(dirname "${BASH_SOURCE[0]}")/../paths.sh"
+CONFIG_FILE="$SHELL_CONFIG_FILE"
 JSON_PATH=".screenRecord.savePath"
 
 CUSTOM_PATH=$(jq -r "$JSON_PATH" "$CONFIG_FILE" 2>/dev/null)

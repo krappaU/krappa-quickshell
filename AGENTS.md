@@ -1,0 +1,190 @@
+# AGENTS.md
+
+Guidance for AI coding agents (and humans) working in this repository.
+
+## What this is
+
+A personal fork of the **`ii` (illogical-impulse) Quickshell config** from
+[end-4/dots-hyprland](https://github.com/end-4/dots-hyprland) (`dots/.config/quickshell/ii`), adapted for a
+Hyprland setup without KDE dependencies. GPL-3.0.
+
+- Pure QML/JavaScript, plus bash/Python helper scripts. **No build step, no test suite, no CI.**
+- **Base:** upstream end-4 as of ~2025-12-23, plus two Ollama fixes, taken from branch
+  `fix/qs-ai-ollama-persistence` of the fork `krappaU/ii-dots-hyprland`. Commit `7396d52` ("Init commit")
+  imported that tree (with a few local tweaks); every later commit is fork-specific.
+- Upstream has moved on since then. Don't assume current upstream code, docs or the Quickshell wiki
+  match this tree: read the local code. There is no `upstream` remote here, so upstream fixes are ported by hand.
+
+## Running and the dev loop
+
+- Install: symlink the repo to `~/.config/quickshell/krappa` and run `qs -c krappa`. On the author's machine that
+  runs from a systemd user unit (`quickshell.service`). Target Quickshell version: **0.3.x**.
+- Quickshell **hot-reloads on save**. Its built-in reload popup is off (`QS_NO_RELOAD_POPUP=1` in `shell.qml`).
+  The repo's own `ReloadPopup.qml` shows reload success or failure instead. For warnings and runtime errors,
+  read the logs:
+  ```bash
+  qs log -c krappa
+  ```
+- Full restart (needed after crashes, or after changing singletons that cache state):
+  ```bash
+  systemctl --user restart quickshell
+  ```
+- Inspect and drive a running instance over IPC:
+  ```bash
+  qs ipc -c krappa show
+  ```
+  ```bash
+  qs ipc -c krappa call sidebarRight toggle
+  ```
+- Standalone windows are separate QML entry points the shell launches with `qs -p <file>`:
+  `settings.qml` (settings app), `welcome.qml` (first-run), `killDialog.qml` (conflicting-daemon killer).
+  They're located with `Quickshell.shellPath("...")`. Run one by hand:
+  ```bash
+  qs -p ~/.config/quickshell/krappa/settings.qml
+  ```
+- Verifying a change means reloading the live shell and checking `qs log` for errors and warnings. There's
+  nothing else to run.
+- LSP: `.qmlls.ini` is gitignored. Create an empty one in the repo root and restart `qs`: Quickshell fills
+  it in, so `qmlls` can resolve the `qs.*` and `Quickshell.*` imports.
+
+## Architecture
+
+```
+shell.qml          ShellRoot: one PanelLoader per panel, panel families, init of key singletons
+GlobalStates.qml   Singleton of UI open/closed flags (sidebarRightOpen, overviewOpen, ...), zoom IPC
+ReloadPopup.qml    Popup shown on config reload success/failure (`import qs`)
+settings.qml, welcome.qml, killDialog.qml   Standalone app windows (see above)
+modules/
+  common/          Shared by everything
+    Config.qml       Options schema + defaults, persisted to JSON (see "Config")
+    Appearance.qml   Material 3 design tokens: m3colors, colors, rounding, font, sizes, animation
+    Directories.qml  Every path the shell uses (XDG dirs, cache, state, scripts, config file)
+    Persistent.qml   Runtime state persisted to <state>/states.json
+    Icons.qml, Images.qml
+    functions/       Utility singletons: ColorUtils, FileUtils, StringUtils, DateUtils, ObjectUtils, Fuzzy, ...
+    widgets/         ~100 reusable components: Styled*, Material*, Config*, RippleButton, Toolbar*, ...
+      shapes/        Vendored end-4/rounded-polygon-qmljs (a git submodule upstream). Don't edit.
+    models/, utils/, panels/lock/
+  ii/<panel>/      "ii" panel family (Material 3 look): bar, verticalBar, sidebarLeft/Right, overview, dock, lock, ...
+  waffle/<panel>/  "waffle" panel family (Windows 11 look): bar, startMenu, actionCenter, taskView, ...
+    looks/           Waffle's design system: `Looks` singleton + W* widgets (WButton, WText, WMenu, ...)
+  settings/        Pages of the settings app (registered in the `pages` list in settings.qml)
+services/          Singletons for system integration: HyprlandData, Audio, Network, Notifications, Ai, Wallpapers,
+                   LauncherSearch, MaterialThemeLoader, Translation, KeyringStorage, ...
+scripts/           bash/Python helpers run via Process/execDetached, found via Directories.scriptPath;
+                   scripts/paths.sh = shared config path / keyring name for all scripts
+translations/      <lang>.json files (English source string -> translation) + tools/ for managing them
+defaults/ai/       Default AI system prompts
+assets/            Icons and images
+```
+
+### Key mechanics
+
+- **Module imports:** there are no `qmldir` files. Quickshell maps directories to modules from the shell root:
+  `import qs` (root: `GlobalStates`, `ReloadPopup`), `qs.services`, `qs.modules.common`,
+  `qs.modules.common.widgets`, `qs.modules.common.functions`, `qs.modules.ii.bar`, and so on. A new
+  `UpperCamelCase.qml` file is a type, importable through its directory's module.
+- **Panels:** `shell.qml` has one `PanelLoader { identifier: "iiBar"; component: Bar {} }` per panel. A panel is
+  active only when `Config.ready`, its identifier is in `Config.options.enabledPanels`, and `extraCondition`
+  holds. `panelFamilies` lists which identifiers make up `ii` and `waffle`. `panelFamily cycle` (IPC or global
+  shortcut) switches between them by rewriting `enabledPanels`.
+- **Open/close state:** panels bind `visible` (or a `Loader`'s `active`) to flags in `GlobalStates`. `IpcHandler`s
+  and `GlobalShortcut`s flip those flags.
+- **Layer namespaces:** every `PanelWindow` sets `WlrLayershell.namespace: "quickshell:<name>"`. The Hyprland
+  config targets these with layer rules.
+- **Theming:** `MaterialThemeLoader` reads the generated `colors.json` (written by `scripts/colors/`) into
+  `Appearance.m3colors`. The wallpaper → colors pipeline is `scripts/colors/switchwall.sh` →
+  `generate_colors_material.py` → `applycolor.sh`.
+- **Python scripts** activate a venv at `$ILLOGICAL_IMPULSE_VIRTUAL_ENV`, set in the Hyprland env to
+  `$XDG_STATE_HOME/quickshell/.venv`.
+
+## Conventions
+
+- **Strings:** wrap every user-facing string in `Translation.tr("...")`. The English text is the key. When
+  adding strings, add them to `translations/en_US.json`. Fork commits also added them to every other language
+  file. `translations/tools/manage-translations.sh` can extract and sync keys.
+- **Styling:** use `Appearance.*` tokens in `ii`/common code and `Looks.*` in waffle code. Don't hardcode colors,
+  sizes, radii or animation curves. Reuse `modules/common/widgets` (or `waffle/looks`) before writing new controls.
+- **Shell commands:** use `Quickshell.execDetached([...])` for fire-and-forget, and `Process` with
+  `StdioCollector`/`SplitParser` when you need output. Escape interpolated values with
+  `StringUtils.shellSingleQuoteEscape`. The default user shell assumed here is **zsh**, not fish.
+- **Null-safety:** many bindings evaluate before `Config.ready`. Existing code uses
+  `Config.options?.x?.y ?? fallback` in services and singletons. Follow the surrounding style.
+- **Debug output:** don't leave active `console.log` spam. The convention, from `a19028f`, is to keep debug
+  lines commented out as `// debug: console.log(...)`.
+- **Formatting:** `.qmlformat.ini` gives 4-space indents and 110 columns. Many upstream files have trailing
+  whitespace or mixed tabs. **Don't reformat whole files**: it buries real changes and makes porting upstream
+  fixes harder. Keep diffs minimal.
+- **Public names:** don't rename `IpcHandler` targets, their functions, or `GlobalShortcut` names. The
+  Hyprland config binds them (`hl.dsp.global("quickshell:<name>")`, `qs ipc call ...`). The same goes for
+  `WlrLayershell.namespace` values and existing `Config` keys, which live in the user's JSON file.
+
+### Adding a config option
+
+1. Add a property with its default to the matching nested `JsonObject` inside the `JsonAdapter` in
+   `modules/common/Config.qml`.
+2. Read it as `Config.options.section.key`. Assigning to it persists automatically: the write is debounced
+   and the whole adapter is written back to the JSON file.
+3. Expose it in the right `modules/settings/*Config.qml` page with `ConfigSwitch`, `ConfigSpinBox`,
+   `ConfigSelectionArray` and the like, inside a `ContentSection`/`ContentSubsection`.
+4. Add the new label strings to the translation files.
+
+Renaming or removing a key leaves the old key in users' JSON and resets the value. Avoid it, or migrate it.
+
+### Adding a panel
+
+Create `modules/<family>/<panelName>/`. Add a `PanelLoader` with a new identifier in `shell.qml`, and add that
+identifier to the family in `panelFamilies` and, for `ii`, to the `enabledPanels` default in `Config.qml`. Add
+a `GlobalStates` flag plus an `IpcHandler`/`GlobalShortcut` if the panel toggles, and set a
+`quickshell:<name>` layer namespace.
+
+## Fork-specific changes (vs upstream)
+
+Know these before porting upstream code or "fixing" something back to upstream behaviour:
+
+- **Config location and identity** (`43c5186`): the config file is `~/.config/krappa/quickshell.json`, not
+  `~/.config/illogical-impulse/config.json`. That's `Directories.shellConfig`/`shellConfigPath`. User actions,
+  AI prompts and generated translations live under `~/.config/krappa/`. The keyring application name is
+  `krappa-quickshell`. App titles and the About page say "Krappa Quickshell" (icon `krappa`).
+- **Background layer is opt-in** (`7949972`): `Config.options.background.enableWallpaperAndWidgets` defaults to
+  `false`. In the initial commit `Background.qml` had `model: null`. The wallpaper is normally drawn by
+  **hyprpaper**: `switchwall.sh` calls `set_hyprpaper_wallpaper`, using `hyprctl hyprpaper` when hyprpaper is
+  installed. Background also has a monitor-lookup fallback.
+- **Bar content toggles** (`ce5a592`): `Config.options.bar.content.show*` hides individual sections of the
+  horizontal `ii` bar (`modules/ii/bar/BarContent.qml`), with a "Content" section in `BarConfig.qml`. The
+  `Resources` widget, commented out in the initial commit, is back behind `showResources`. `verticalBar` doesn't
+  honor these toggles.
+- **No KDE dependencies** (`1974bc5`): `Config.options.apps` defaults to `blueman-manager`,
+  `nm-connection-editor`, `btop`, `pagraphcontrol` and zsh, instead of kcmshell6, plasma-systemmonitor and fish.
+  `switchwall.sh` uses `zenity` instead of `kdialog`. The waffle "Manage accounts" entries and the
+  `apps.manageUser` option were removed.
+- **Launcher** (`services/LauncherSearch.qml`): desktop apps launch via `uwsm app -- ...`. `sudo` commands and
+  terminal apps go through zsh.
+- **AI** (`services/Ai.qml`): the default tool is `"none"` (`d078b8b`). Ollama models and `ai.extraModels` load
+  after the Ollama list finishes (`loadExtraModels`/`updateDefaultModel`), so a persisted model selection
+  survives. The request runner process uses zsh.
+- **Smaller tweaks:** the To-Do section of the bar clock popup (`ClockWidgetPopup.qml`) is commented out.
+  `ScreenCorners` uses `required property var screen`. `a19028f` silenced assorted QML warnings and debug logs
+  in common widgets, regionSelector, waffle screenSnip and several services.
+
+## Known gaps and gotchas
+
+- **Script paths come from `scripts/paths.sh`.** Scripts source it for `SHELL_CONFIG_FILE`
+  (`~/.config/krappa/quickshell.json`), `SHELL_CONFIG_DIR`, `QUICKSHELL_CONFIG_DIR` (the repo root, worked out
+  from the script's own location) and `shell_keyring_lookup`. Upstream scripts hardcode
+  `~/.config/illogical-impulse/config.json`, `QUICKSHELL_CONFIG_NAME="ii"` and keyring app `illogical-impulse`.
+  When porting an upstream script, replace those with `paths.sh`. If you change the config location or the
+  keyring name, update `paths.sh`, `Directories.qml` and `KeyringStorage.qml` together.
+- **Keyring fallback:** `shell_keyring_lookup` (used by `try_lookup.sh` and the Gemini scripts) reads the
+  `krappa-quickshell` item and falls back to the legacy `illogical-impulse` item.
+- **The Hyprland config isn't upstream's.** The author's Hyprland config is split into Lua files
+  (`~/.config/hypr/hyprland/*.lua`). `services/HyprlandKeybinds.qml`, which feeds the cheatsheet, parses
+  `~/.config/hypr/hyprland/keybinds.conf` and `~/.config/hypr/custom/keybinds.conf`. `services/Emojis.qml`
+  expects `~/.config/hypr/hyprland/scripts/fuzzel-emoji.sh`. Neither exists in that setup. `switchwall.sh` also writes its
+  video-wallpaper restore script to `~/.config/hypr/custom/scripts/`, which is upstream's Hyprland layout.
+- `Directories.qml` wipes and recreates some cache dirs (cover art, booru previews, LaTeX) on every start. Don't
+  store anything durable there.
+- Config writes are whole-file: an external edit made while the shell is writing can be overwritten.
+  `FileView` watches the file and reloads on change.
+- Upstream comments and docs may still mention `~/.config/illogical-impulse` or `~/.config/quickshell/ii`. Trust
+  `Directories.qml`.
