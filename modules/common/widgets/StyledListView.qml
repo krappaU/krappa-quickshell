@@ -55,6 +55,9 @@ ListView {
         scrollAnim.to = target;
         scrollAnim.start();
     }
+    function stopSmoothScroll() {
+        scrollAnim.stop();
+    }
     function smoothScrollBy(dy) {
         root.smoothScrollTo((scrollAnim.running ? root.scrollTargetY : root.contentY) + dy);
     }

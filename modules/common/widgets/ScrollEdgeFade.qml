@@ -9,6 +9,9 @@ Item {
     property real fadeSize: Appearance.m3colors.darkmode ? 40 : 20
     property color color: ColorUtils.transparentize(Appearance.colors.colShadow, Appearance.m3colors.darkmode ? 0 : 0.7)
     property bool vertical: true
+    // Override to keep a fade hidden, e.g. at the end of a view that follows new content
+    property bool showStart: !(root.vertical ? root.target.atYBeginning : root.target.atXBeginning)
+    property bool showEnd: !(root.vertical ? root.target.atYEnd : root.target.atXEnd)
 
     anchors.fill: target
 
@@ -19,7 +22,7 @@ Item {
             right: vertical ? parent.right : undefined
             bottom: vertical ? undefined : parent.bottom
         }
-        shown: !(root.vertical ? root.target.atYBeginning : root.target.atXBeginning)
+        shown: root.showStart
     }
 
     EndGradient {
@@ -29,7 +32,7 @@ Item {
             left: vertical ? parent.left : undefined
             top: vertical ? undefined : parent.top
         }
-        shown: !(root.vertical ? root.target.atYEnd : root.target.atXEnd)
+        shown: root.showEnd
         rotation: 180
     }
 

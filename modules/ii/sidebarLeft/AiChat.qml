@@ -477,6 +477,9 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 visible: !root.historyShown
                 target: messageListView
                 vertical: true
+                // While following a reply, each new line leaves the view off the end until it has scrolled:
+                // the end fade (and the scroll button) would flash on every line
+                showEnd: !messageListView.atYEnd && !messageListView.followOutput
             }
 
             StyledListView { // Message list
@@ -500,29 +503,43 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 // a chunk taller than the end tolerance, which used to make auto-scroll give up.
                 property bool followOutput: true
                 property bool autoScrolling: false
-                function scrollToEnd() {
-                    if (smoothScrolling || dragging) return; // The user is scrolling: don't yank the view
+                // The running smooth scroll is following output, not the user's
+                property bool followAnimating: false
+                // animate: glide to the end instead of jumping. Each wrapped line of a streamed reply grows the
+                // view by a line; jumping by that much (a frame late, after layout) looked like ghosting.
+                function scrollToEnd(animate) {
+                    if (dragging || (smoothScrolling && !followAnimating)) return; // The user is scrolling: don't yank the view
                     autoScrolling = true;
-                    positionViewAtEnd();
+                    const distance = maxContentY() - contentY;
+                    if ((animate || followAnimating) && distance > 0 && distance < height) {
+                        smoothScrollTo(maxContentY()); // Retargets a glide that's still running
+                        followAnimating = true;
+                    } else { // Far away (a chat just opened) or not animated: jump
+                        stopSmoothScroll();
+                        positionViewAtEnd();
+                    }
                     autoScrolling = false;
+                }
+                onSmoothScrollingChanged: {
+                    if (!smoothScrolling) followAnimating = false;
                 }
                 function updateFollowOutput() {
                     followOutput = contentY >= maxContentY() - 2;
                 }
                 // Only user scrolling changes followOutput, not layout (e.g. the view getting its size)
                 onContentYChanged: {
-                    if (!autoScrolling && (moving || smoothScrolling)) updateFollowOutput();
+                    if (!autoScrolling && !followAnimating && (moving || smoothScrolling)) updateFollowOutput();
                 }
                 onUserScrolled: updateFollowOutput()
                 onMovementEnded: updateFollowOutput()
                 onContentHeightChanged: {
                     if (followOutput)
-                        Qt.callLater(scrollToEnd);
+                        Qt.callLater(scrollToEnd, true);
                 }
                 onCountChanged: {
                     // Auto-scroll when new messages are added
                     if (followOutput)
-                        Qt.callLater(scrollToEnd);
+                        Qt.callLater(scrollToEnd, true);
                 }
                 onHeightChanged: {
                     if (followOutput)
@@ -561,6 +578,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                 z: 3
                 target: messageListView
                 visible: opacity > 0 && !root.historyShown
+                shown: !messageListView.atYEnd && !messageListView.followOutput
+                downAction: () => {
+                    messageListView.followOutput = true;
+                    messageListView.scrollToEnd();
+                }
             }
 
             ChatCornerButton { // Chat history

@@ -112,27 +112,31 @@ ColumnLayout {
     Repeater {
         id: textLinesRepeater
         property list<real> textLineOpacities: []
+        // Split by either double newlines or single newlines in a list
+        property list<string> textChunks: root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
         model: ScriptModel {
-            // Split by either double newlines or single newlines in a list
-            values: root.fadeChunkSplitting ? root.shownText.split(/\n\n(?= {0,2})|\n(?= {0,2}[-\*])/g).filter(line => line.trim() !== "") : [root.shownText]
+            // Keyed by position, not text: a chunk that grows while a reply streams in keeps its TextArea.
+            // A new TextArea per chunk started a line short for a frame, which made the chat jump.
+            values: textLinesRepeater.textChunks.map((chunk, i) => i)
             onValuesChanged: {
                 while (textLinesRepeater.textLineOpacities.length < values.length) {
-                    textLinesRepeater.textLineOpacities.push(root.messageData.done ? 1 : 0);
+                    textLinesRepeater.textLineOpacities.push(root.messageData?.done ? 1 : 0);
                 }
             }
         }
         delegate: TextArea {
             id: textArea
             required property int index
-            required property string modelData
 
             // Fade in animation
             visible: opacity > 0
-            opacity: fadeChunkSplitting ? (textLinesRepeater.textLineOpacities[index] ?? (root.messageData.done ? 1 : 0)) : 1
+            opacity: fadeChunkSplitting ? (textLinesRepeater.textLineOpacities[index] ?? (root.messageData?.done ? 1 : 0)) : 1
             Connections {
-                target: root.messageData
+                // The message is gone (undefined) while a cleared chat's delegates are torn down
+                target: root.messageData ?? null
+                ignoreUnknownSignals: true
                 function onDoneChanged() {
-                    if (root.messageData.done) {
+                    if (root.messageData?.done) {
                         textLinesRepeater.textLineOpacities[textArea.index] = 1
                     }
                 }
@@ -161,7 +165,7 @@ ColumnLayout {
             wrapMode: TextEdit.Wrap
             color: root.messageData?.thinking ? Appearance.colors.colSubtext : Appearance.colors.colOnLayer1
             textFormat: renderMarkdown ? TextEdit.MarkdownText : TextEdit.PlainText
-            text: modelData
+            text: textLinesRepeater.textChunks[index] ?? ""
 
             onTextChanged: {
                 if (!root.editing) return

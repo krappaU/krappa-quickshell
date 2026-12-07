@@ -20,7 +20,7 @@ Rectangle {
     property bool renderMarkdown: true
     property bool editing: false
 
-    property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content)
+    property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content ?? "")
 
     anchors.left: parent?.left
     anchors.right: parent?.right
@@ -258,9 +258,9 @@ Rectangle {
 
         Loader {
             Layout.fillWidth: true
-            active: root.messageData?.localFilePath && root.messageData?.localFilePath.length > 0
+            active: (root.messageData?.localFilePath?.length ?? 0) > 0
             sourceComponent: AttachedFileIndicator {
-                filePath: root.messageData?.localFilePath
+                filePath: root.messageData?.localFilePath ?? ""
                 canRemove: false
             }
         }
@@ -281,7 +281,7 @@ Rectangle {
                 FadeLoader {
                     id: loadingIndicatorLoader
                     anchors.centerIn: parent
-                    shown: (root.messageBlocks.length < 1) && (!root.messageData.done)
+                    shown: (root.messageBlocks.length < 1) && !(root.messageData?.done ?? true)
                     sourceComponent: MaterialLoadingIndicator {
                         loading: true
                     }
@@ -289,7 +289,11 @@ Rectangle {
             }
             Repeater {
                 model: ScriptModel {
-                    values: root.messageBlocks
+                    // Keyed by position and type, not content: a block that grows while a reply streams in is
+                    // updated in place. Recreating it on every chunk shrank the message for a frame (the
+                    // chat jumped). Delegates read their block by index, since modelData isn't updated.
+                    values: root.messageBlocks.map((block, i) => ({ key: `${i}:${block.type}`, type: block.type }))
+                    objectProp: "key"
                 }
                 delegate: DelegateChooser {
                     id: messageDelegate
@@ -299,24 +303,24 @@ Rectangle {
                         editing: root.editing
                         renderMarkdown: root.renderMarkdown
                         enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
-                        segmentLang: modelData.lang
+                        segmentContent: root.messageBlocks[index]?.content ?? ""
+                        segmentLang: root.messageBlocks[index]?.lang ?? ""
                         messageData: root.messageData
                     } }
                     DelegateChoice { roleValue: "think"; MessageThinkBlock {
                         editing: root.editing
                         renderMarkdown: root.renderMarkdown
                         enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
+                        segmentContent: root.messageBlocks[index]?.content ?? ""
                         messageData: root.messageData
                         done: root.messageData?.done ?? false
-                        completed: modelData.completed ?? false
+                        completed: root.messageBlocks[index]?.completed ?? false
                     } }
                     DelegateChoice { roleValue: "text"; MessageTextBlock {
                         editing: root.editing
                         renderMarkdown: root.renderMarkdown
                         enableMouseSelection: root.enableMouseSelection
-                        segmentContent: modelData.content
+                        segmentContent: root.messageBlocks[index]?.content ?? ""
                         messageData: root.messageData
                         done: root.messageData?.done ?? false
                         forceDisableChunkSplitting: root.messageData?.content.includes("```") ?? true

@@ -7,6 +7,7 @@ import QtQuick.Layouts
 RippleButton {
     id: root
     required property ListView target
+    property bool shown: !target.atYEnd
 
     anchors {
         bottom: parent.bottom
@@ -14,8 +15,8 @@ RippleButton {
         bottomMargin: 10
     }
 
-    opacity: !target.atYEnd ? 1 : 0
-    scale: !target.atYEnd ? 1 : 0.7
+    opacity: shown ? 1 : 0
+    scale: shown ? 1 : 0.7
     visible: opacity > 0
     Behavior on opacity {
         animation: Appearance.animation.elementMoveFast.numberAnimation.createObject(this)
