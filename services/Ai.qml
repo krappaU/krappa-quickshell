@@ -390,7 +390,8 @@ Singleton {
     ]
 
     // Tool toggles (ai.tools), any combination of:
-    // - functions: read/set the shell config, run commands (a command asks first)
+    // - functions: read/set the shell config, run commands (a command asks first). For the Claude CLI: its
+    //   Bash/Read/Glob/Grep/Edit/Write, with its permission requests answered in the chat
     // - search: Google Search for Gemini, WebSearch/WebFetch for the Claude CLI, and web_search/fetch_url
     //   through SearXNG for Ollama and Mistral
     // The OpenAI format gets none: its strategy doesn't parse tool calls.
@@ -398,7 +399,7 @@ Singleton {
         "gemini": ["functions", "search"],
         "mistral": ["functions", "search"],
         "ollama": ["functions", "search"],
-        "claude-cli": ["search"],
+        "claude-cli": ["functions", "search"],
         "openai": [],
     })
     readonly property list<string> enabledTools: Config.options?.ai?.tools ?? []
@@ -1067,6 +1068,14 @@ Singleton {
         // the process exits (noticeably so for the Claude CLI). Requests made in that window wait.
         property bool requestQueued: false
         property bool stopped: false
+        property string pendingStdin: ""
+
+        onRunningChanged: {
+            if (requester.running && requester.pendingStdin.length > 0) {
+                requester.write(requester.pendingStdin);
+                requester.pendingStdin = "";
+            }
+        }
 
         function markDone() {
             requester.message.done = true;
@@ -1166,6 +1175,8 @@ Singleton {
             requesterScriptFile.path = Qt.resolvedUrl(shellScriptPath)
             requesterScriptFile.setText(scriptContent)
             requester.command = baseCommand.concat([shellScriptPath]);
+            requester.pendingStdin = requester.currentStrategy.requestStdin();
+            requester.stdinEnabled = requester.pendingStdin.length > 0; // Kept open for permission answers
             requester.running = true
         }
 
@@ -1194,7 +1205,10 @@ Singleton {
                         root.tokenCount.chatCost += result.cost;
                     }
                     if (result.rateLimit) root.claudeRateLimit = result.rateLimit;
+                    if (result.permissionRequest) root.queueCliPermission(result.permissionRequest);
                     if (result.finished) {
+                        root.clearCliPermissions();
+                        if (requester.stdinEnabled) requester.stdinEnabled = false; // Lets the CLI exit
                         requester.markDone();
                     }
 
@@ -1207,6 +1221,8 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
+            root.clearCliPermissions();
+            requester.stdinEnabled = false;
             if (requester.stopped) {
                 // Close a thinking block cut off midway, so the rest isn't shown as thinking
                 const content = requester.message.content;
@@ -1280,13 +1296,70 @@ Singleton {
         root.messageByID[id] = aiMessage;
     }
 
+    // ------------------------------------------------- Claude CLI permission requests
+    // Requests the CLI makes while it runs (a command, a file edit) are shown one at a time in the
+    // reply, with the Approve/Reject buttons of a command request; the answer goes to its stdin.
+    property var cliPermission: null // { requestId, input, markdown, message } on screen
+    property var cliPermissionQueue: []
+
+    function queueCliPermission(request) {
+        root.cliPermissionQueue = [...root.cliPermissionQueue, Object.assign({ message: requester.message }, request)];
+        if (!root.cliPermission) root.showNextCliPermission();
+    }
+
+    function showNextCliPermission() {
+        if (root.cliPermissionQueue.length === 0) return;
+        const [next, ...rest] = root.cliPermissionQueue;
+        root.cliPermissionQueue = rest;
+        root.cliPermission = next;
+        next.message.content += next.markdown;
+        next.message.rawContent += next.markdown;
+        next.message.functionPending = true;
+    }
+
+    function answerCliPermission(allowed) {
+        const request = root.cliPermission;
+        if (!request) return;
+        root.cliPermission = null;
+        root.markCliPermissionAnswered(request, allowed);
+        if (requester.running && requester.stdinEnabled)
+            requester.write(requester.currentStrategy.permissionResponse(request.requestId, allowed, request.input));
+        root.showNextCliPermission();
+    }
+
+    // Swaps the request's pending block (with buttons) for the answered one
+    function markCliPermissionAnswered(request, allowed, note) {
+        const message = request.message;
+        const answered = requester.currentStrategy.formatAnsweredRequest(request.markdown, allowed, note);
+        for (const key of ["content", "rawContent"]) {
+            const at = message[key].lastIndexOf(request.markdown);
+            if (at >= 0) message[key] = message[key].slice(0, at) + answered + message[key].slice(at + request.markdown.length);
+        }
+        message.functionPending = false;
+    }
+
+    // The reply ended (finished, stopped or the CLI died) with a request still open
+    function clearCliPermissions() {
+        if (root.cliPermission) root.markCliPermissionAnswered(root.cliPermission, false, Translation.tr("Not answered"));
+        root.cliPermission = null;
+        root.cliPermissionQueue = [];
+    }
+
     function rejectCommand(message: AiMessageData) {
+        if (root.cliPermission?.message === message) {
+            root.answerCliPermission(false);
+            return;
+        }
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
         addFunctionOutputMessage(message.functionName, Translation.tr("Command rejected by user"))
     }
 
     function approveCommand(message: AiMessageData) {
+        if (root.cliPermission?.message === message) {
+            root.answerCliPermission(true);
+            return;
+        }
         if (!message.functionPending) return;
         message.functionPending = false; // User decided, no more "thinking"
 

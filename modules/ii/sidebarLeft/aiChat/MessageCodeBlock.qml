@@ -19,8 +19,10 @@ ColumnLayout {
     property var segmentContent: ({})
     property var segmentLang: "txt"
     property var messageData: {}
-    property bool isCommandRequest: segmentLang === "command"
-    property var displayLang: (isCommandRequest ? "bash" : segmentLang)
+    // "command" (a command to run) and "request..." (a Claude CLI permission request) get Approve/Reject
+    property bool isCommandRequest: segmentLang === "command" || String(segmentLang).startsWith("request")
+    property var displayLang: segmentLang === "command" ? "bash" : segmentLang === "request_diff" ? "diff"
+        : String(segmentLang).startsWith("request") ? "" : segmentLang
 
     property real codeBlockBackgroundRounding: Appearance.rounding.small
     property real codeBlockHeaderPadding: 3

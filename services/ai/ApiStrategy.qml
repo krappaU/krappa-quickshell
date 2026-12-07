@@ -12,4 +12,6 @@ QtObject {
     // Non-empty result replaces the curl request in the script (for backends that aren't HTTP APIs, e.g. a CLI).
     // toolNames: the tool toggles that are on for this model (Ai.activeTools); tools: the request's tool definitions
     function buildRequestScript(model: AiModel, messages, systemPrompt: string, toolNames: var, filePath: string, temperature: real, tools: list<var>): string { return "" }
+    // Non-empty: written to the request process's stdin, which is then kept open (see Ai.answerCliPermission)
+    function requestStdin(): string { return "" }
 }

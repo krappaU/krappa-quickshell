@@ -703,5 +703,6 @@
   "Lets models read and change the shell config, and run commands (each command asks first)": "Lets models read and change the shell config, and run commands (each command asks first)",
   "Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).": "Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).",
   "SearXNG address for web search, e.g. http://127.0.0.1:8081": "SearXNG address for web search, e.g. http://127.0.0.1:8081",
-  "Output of %1": "Output of %1"
+  "Output of %1": "Output of %1",
+  "Not answered": "Not answered"
 }

@@ -196,7 +196,7 @@ Know these before porting upstream code or "fixing" something back to upstream b
       sessions (marker: `sessions/.imported-chats`).
     - Editing a message updates `rawContent` too, so the model sees the edit and it's saved.
   - **Tools are toggles** (`ai.tools`, a list): `functions` (shell config, commands) and `search` can be on
-    together. Upstream's single `ai.tool` is migrated once (`ai.toolsMigrated`) and otherwise unused.
+    together. For Claude CLI models, `functions` is the CLI's own Bash/Read/Glob/Grep/Edit/Write (see below). Upstream's single `ai.tool` is migrated once (`ai.toolsMigrated`) and otherwise unused.
     - `toolSupport` lists what each format can use; `requestToolsFor(model)` builds a request's tools.
       `activeTools` (on and supported) is what strategies' `buildRequestScript()` gets as `toolNames`.
     - Search is Google Search for Gemini, `WebSearch`/`WebFetch` for the Claude CLI, and for Ollama and Mistral the
@@ -233,7 +233,17 @@ Know these before porting upstream code or "fixing" something back to upstream b
   - Settings sources (and their hooks), MCP servers, slash commands and session saving are off. The script runs in
     `/tmp/quickshell/ai/claude-cli`.
   - Tools: the search toggle enables `WebSearch`/`WebFetch`, and attached files get `Read` limited to their exact
-    paths. Thinking and tool activity go into `<think>` blocks.
+    paths. Thinking and tool activity (with a command's output) go into `<think>` blocks.
+  - The functions toggle enables `Bash`, `Read`, `Glob`, `Grep`, `Edit` and `Write`, plus `--add-dir` for the shell
+    config's directory. The CLI runs with `--input-format stream-json --permission-prompt-tool stdio`: the prompt
+    is a JSON user message on stdin (`requestStdin()`), and stdin stays open until the `result` line.
+    - What the CLI would ask permission for arrives as a `can_use_tool` `control_request`. `Ai` shows one at a time
+      in the reply (`cliPermission`, `cliPermissionQueue`) as a code block whose language is `command` or
+      `request`/`request_diff`, which gives it the Approve/Reject buttons (`MessageCodeBlock`), and answers with a
+      `control_response` (allow, or deny). The answered block loses its buttons and says Approved/Rejected; a
+      request still open when the reply ends says Not answered.
+    - The CLI itself lets read-only commands (e.g. `echo`, `ls`) and reads in its directories through unasked.
+      Reads elsewhere ask: auto-allowing them alongside web search would let a page get secrets read out.
   - Requests made while the previous process is still exiting are queued (`requester.requestQueued`) instead of
     being lost.
   - Effort is read from `ai.claudeCli.effort` on every request. `rate_limit_event` lines feed
