@@ -121,7 +121,7 @@ ApiStrategy {
         return root.quote(JSON.stringify({ qs_notice: text }));
     }
 
-    function buildRequestScript(model: AiModel, messages, systemPrompt: string, tool: string, filePath: string, temperature: real, tools: list<var>): string {
+    function buildRequestScript(model: AiModel, messages, systemPrompt: string, toolNames: var, filePath: string, temperature: real, tools: list<var>): string {
         const built = root.buildMessages(messages, systemPrompt, filePath);
         const json = JSON.stringify(root.buildBody(model, built, temperature, tools ?? []));
 

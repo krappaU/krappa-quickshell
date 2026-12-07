@@ -304,83 +304,160 @@ Singleton {
         },
     ]
 
+    // Web tools for the search toggle on models without built-in search. They run scripts/ai/web_tools.py
+    // against a SearXNG instance (ai.webSearch.searxngUrl).
+    readonly property var openAiWebTools: [
+        {
+            "type": "function",
+            "function": {
+                "name": "web_search",
+                "description": "Search the web. Returns the top results' titles, URLs and snippets. Use `fetch_url` to read a result in full.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "query": {
+                            "type": "string",
+                            "description": "The search query",
+                        },
+                    },
+                    "required": ["query"]
+                }
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "fetch_url",
+                "description": "Fetch a web page and get its readable text (long pages are cut off).",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "url": {
+                            "type": "string",
+                            "description": "The http(s) URL to fetch",
+                        },
+                    },
+                    "required": ["url"]
+                }
+            },
+        },
+    ]
+
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
-    // OpenAI: https://platform.openai.com/docs/guides/function-calling
-    property string currentTool: Config?.options.ai.tool ?? "none"
-    property var tools: {
-        "gemini": {
-            "functions": [{"functionDeclarations": [
-                {
-                    "name": "switch_to_search_mode",
-                    "description": "Search the web",
-                },
-                {
-                    "name": "get_shell_config",
-                    "description": "Get the desktop shell config file contents",
-                },
-                {
-                    "name": "set_shell_config",
-                    "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "key": {
-                                "type": "string",
-                                "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                            },
-                            "value": {
-                                "type": "string",
-                                "description": "The value to set, e.g. `true`"
-                            }
-                        },
-                        "required": ["key", "value"]
+    // switch_to_search_mode is only offered when search is on too: Gemini can't take Google Search and
+    // function declarations in one request, so it takes an extra turn with search only (geminiSearchTurn).
+    readonly property var geminiFunctionDeclarations: [
+        {
+            "name": "switch_to_search_mode",
+            "description": "Search the web",
+        },
+        {
+            "name": "get_shell_config",
+            "description": "Get the desktop shell config file contents",
+        },
+        {
+            "name": "set_shell_config",
+            "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "key": {
+                        "type": "string",
+                        "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
+                    },
+                    "value": {
+                        "type": "string",
+                        "description": "The value to set, e.g. `true`"
                     }
                 },
-                {
-                    "name": "run_shell_command",
-                    "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                    "parameters": {
-                        "type": "object",
-                        "properties": {
-                            "command": {
-                                "type": "string",
-                                "description": "The bash command to run",
-                            },
-                        },
-                        "required": ["command"]
-                    }
+                "required": ["key", "value"]
+            }
+        },
+        {
+            "name": "run_shell_command",
+            "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
+            "parameters": {
+                "type": "object",
+                "properties": {
+                    "command": {
+                        "type": "string",
+                        "description": "The bash command to run",
+                    },
                 },
-            ]}],
-            "search": [{
-                "google_search": {}
-            }],
-            "none": []
+                "required": ["command"]
+            }
         },
-        "openai": {
-            "functions": root.openAiFunctionTools,
-            "search": [],
-            "none": [],
-        },
-        "mistral": {
-            "functions": root.openAiFunctionTools,
-            "search": [],
-            "none": [],
-        },
-        "ollama": {
-            "functions": root.openAiFunctionTools,
-            "none": [],
-        },
-        // Claude Code CLI: "search" enables its WebSearch/WebFetch tools (see ClaudeCliStrategy)
-        "claude-cli": {
-            "search": [],
-            "none": [],
-        },
-    }
-    property list<var> availableTools: Object.keys(root.tools?.[models[currentModelId]?.api_format] || {})
+    ]
+
+    // Tool toggles (ai.tools), any combination of:
+    // - functions: read/set the shell config, run commands (a command asks first)
+    // - search: Google Search for Gemini, WebSearch/WebFetch for the Claude CLI, and web_search/fetch_url
+    //   through SearXNG for Ollama and Mistral
+    // The OpenAI format gets none: its strategy doesn't parse tool calls.
+    readonly property var toolSupport: ({
+        "gemini": ["functions", "search"],
+        "mistral": ["functions", "search"],
+        "ollama": ["functions", "search"],
+        "claude-cli": ["search"],
+        "openai": [],
+    })
+    readonly property list<string> enabledTools: Config.options?.ai?.tools ?? []
+    readonly property list<string> availableTools: root.toolSupport[root.currentModel?.api_format] ?? []
+    readonly property list<string> activeTools: root.enabledTools.filter(tool => root.availableTools.includes(tool))
+    readonly property string searxngUrl: (Config.options?.ai?.webSearch?.searxngUrl ?? "").trim().replace(/\/+$/, "")
+    // Search is on for a model that needs SearXNG for it, but no SearXNG address is set
+    readonly property bool webSearchNeedsSetup: root.activeTools.includes("search") && root.searxngUrl.length === 0
+        && !["gemini", "claude-cli"].includes(root.currentModel?.api_format)
+    property bool geminiSearchTurn: false
     property var toolDescriptions: {
-        "functions": Translation.tr("Commands, edit configs, search.\nTakes an extra turn to switch to search mode if that's needed"),
-        "search": Translation.tr("Gives the model search capabilities (immediately)"),
-        "none": Translation.tr("Disable tools")
+        "functions": Translation.tr("Read and change the shell config, run commands (asks first)"),
+        "search": Translation.tr("Search the web and read pages"),
+        "none": Translation.tr("Turn all tools off")
+    }
+    property var toolNames: {
+        "functions": Translation.tr("Functions"),
+        "search": Translation.tr("Web search"),
+    }
+
+    function toolEnabled(tool) {
+        return root.enabledTools.includes(tool);
+    }
+
+    function setToolEnabled(tool, enabled) {
+        if (!Config.options?.ai) return;
+        const others = root.enabledTools.filter(name => name !== tool);
+        Config.options.ai.tools = enabled ? [...others, tool] : others;
+    }
+
+    function toggleTool(tool) {
+        root.setToolEnabled(tool, !root.toolEnabled(tool));
+        if (tool === "search" && root.webSearchNeedsSetup) root.addWebSearchSetupNote();
+    }
+
+    // The tools sent with a request to `model`
+    function requestToolsFor(model) {
+        const supported = root.toolSupport[model?.api_format] ?? [];
+        const on = tool => root.enabledTools.includes(tool) && supported.includes(tool);
+        if (model?.api_format === "gemini") {
+            if (root.geminiSearchTurn) return [{ "google_search": {} }];
+            if (on("functions")) {
+                return [{ "functionDeclarations": root.geminiFunctionDeclarations.filter(declaration => declaration.name !== "switch_to_search_mode" || on("search")) }];
+            }
+            return on("search") ? [{ "google_search": {} }] : [];
+        }
+        if (model?.api_format === "claude-cli") return []; // Its tools are CLI flags (see ClaudeCliStrategy)
+        let tools = [];
+        if (on("functions")) tools = tools.concat(root.openAiFunctionTools);
+        if (on("search") && root.searxngUrl.length > 0) tools = tools.concat(root.openAiWebTools);
+        return tools;
+    }
+
+    // ai.tool (one tool) became ai.tools (toggles): carry the old choice over once
+    function migrateToolSetting() {
+        if (!Config.ready || !Config.options?.ai || Config.options.ai.toolsMigrated) return;
+        const legacy = Config.options.ai.tool;
+        Config.options.ai.tools = (legacy === "functions" || legacy === "search") ? [legacy] : [];
+        Config.options.ai.toolsMigrated = true;
     }
 
     // Models come from the Claude CLI, the Ollama server and ai.extraModels (see rebuildModels()).
@@ -424,13 +501,19 @@ Singleton {
     property string pendingFilePath: ""
 
     Component.onCompleted: {
-        if (Config.ready) root.startModelDiscovery();
+        if (Config.ready) {
+            root.migrateToolSetting();
+            root.startModelDiscovery();
+        }
     }
 
     Connections {
         target: Config
         function onReadyChanged() {
-            if (Config.ready) root.startModelDiscovery();
+            if (Config.ready) {
+                root.migrateToolSetting();
+                root.startModelDiscovery();
+            }
         }
     }
 
@@ -819,13 +902,36 @@ Singleton {
         }
     }
 
-    function setTool(tool) {
-        if (!root.tools[models[currentModelId]?.api_format] || !(tool in root.tools[models[currentModelId]?.api_format])) {
-            root.addMessage(Translation.tr("Invalid tool. Supported tools:\n- %1").arg(root.availableTools.join("\n- ")), root.interfaceRole);
-            return false;
+    // /tool: no args lists the toggles; TOOL [on|off] switches one (no state: flips it); "none" turns all off
+    function toolCommand(args) {
+        const status = () => root.availableTools.length === 0
+            ? Translation.tr("%1 can't use tools.").arg(root.currentModel?.name ?? Translation.tr("This model"))
+            : root.availableTools.map(tool => `- **${root.toolNames[tool] ?? tool}** (\`${tool}\`): ${root.toolEnabled(tool) ? Translation.tr("on") : Translation.tr("off")}`).join("\n");
+        if (args.length === 0 || args[0] === "get") {
+            root.addMessage(status(), root.interfaceRole);
+            return;
         }
-        Config.options.ai.tool = tool;
-        return true;
+        const tool = args[0];
+        if (tool === "none") {
+            Config.options.ai.tools = [];
+            root.addMessage(Translation.tr("All tools are off"), root.interfaceRole);
+            return;
+        }
+        if (!(tool in root.toolNames)) {
+            root.addMessage(Translation.tr("Unknown tool: %1. Tools: functions, search, none").arg(tool), root.interfaceRole);
+            return;
+        }
+        const state = args[1];
+        root.setToolEnabled(tool, state === "on" ? true : state === "off" ? false : !root.toolEnabled(tool));
+        let note = status();
+        if (!root.availableTools.includes(tool))
+            note = Translation.tr("%1 can't use this tool. The setting stays for models that can.").arg(root.currentModel?.name ?? "") + "\n\n" + note;
+        root.addMessage(note, root.interfaceRole);
+        if (root.webSearchNeedsSetup) root.addWebSearchSetupNote();
+    }
+
+    function addWebSearchSetupNote() {
+        root.addMessage(Translation.tr("Web search for this model goes through SearXNG. Set its address (with JSON output enabled) in Settings → Services → AI, or `ai.webSearch.searxngUrl` in the config."), root.interfaceRole);
     }
 
     function getTemperature() {
@@ -935,6 +1041,11 @@ Singleton {
             root.killProcessTree(commandExecutionProc.processId);
             stopped = true;
         }
+        if (webToolProc.running) {
+            webToolProc.stopped = true;
+            root.killProcessTree(webToolProc.processId);
+            stopped = true;
+        }
         if (requester.running) {
             requester.stopped = true;
             root.killProcessTree(requester.processId);
@@ -995,7 +1106,7 @@ Singleton {
             const attachedFilePath = root.pendingFilePath;
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const requestTools = root.tools[model.api_format]?.[root.currentTool] ?? [];
+            const requestTools = root.requestToolsFor(model);
             const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, requestTools, root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
@@ -1040,7 +1151,7 @@ Singleton {
             }
 
             /* Create command string: the strategy's own (e.g. a CLI), else curl */
-            let scriptRequestContent = requester.currentStrategy.buildRequestScript(model, filteredMessageArray, root.systemPrompt, root.currentTool, attachedFilePath, root.temperature, requestTools)
+            let scriptRequestContent = requester.currentStrategy.buildRequestScript(model, filteredMessageArray, root.systemPrompt, root.activeTools, attachedFilePath, root.temperature, requestTools)
             if (!scriptRequestContent) {
                 scriptRequestContent = `curl --no-buffer "${endpoint}"`
                     + ` ${headerString}`
@@ -1217,13 +1328,68 @@ Singleton {
         }
     }
 
+    // web_search / fetch_url: run the script, show its output in a collapsed block, then continue the turn
+    function runWebTool(name, argument) {
+        const responseMessage = createFunctionOutputMessage(name, "", false);
+        const status = name === "web_search" ? Translation.tr("Searching: %1").arg(argument) : Translation.tr("Reading: %1").arg(argument);
+        responseMessage.content = `${responseMessage.content}\n\n${status}`;
+        const id = idForMessage(responseMessage);
+        root.messageIDs = [...root.messageIDs, id];
+        root.messageByID[id] = responseMessage;
+
+        webToolProc.message = responseMessage;
+        webToolProc.toolName = name;
+        webToolProc.stopped = false;
+        webToolProc.environment = {
+            "SEARXNG_URL": root.searxngUrl,
+            "WEB_MAX_RESULTS": String(Config.options?.ai?.webSearch?.maxResults ?? 6),
+            "WEB_MAX_CHARS": String(Config.options?.ai?.webSearch?.maxPageChars ?? 12000),
+        };
+        webToolProc.command = ["python3", CF.FileUtils.trimFileProtocol(`${Directories.scriptPath}/ai/web_tools.py`), name === "web_search" ? "search" : "fetch", argument];
+        webToolProc.running = true;
+    }
+
+    Process {
+        id: webToolProc
+        property AiMessageData message
+        property string toolName: ""
+        property bool stopped: false
+        stdout: StdioCollector { id: webToolOutput }
+        stderr: StdioCollector { id: webToolErrors }
+        onExited: (exitCode, exitStatus) => {
+            let output = webToolOutput.text.trim();
+            if (exitCode !== 0 || output.length === 0) {
+                const error = webToolErrors.text.trim() || output || Translation.tr("No output");
+                output = `Error: ${error}`;
+            }
+            if (webToolProc.stopped) output += "\n[[ Stopped by user ]]";
+            const content = `[[ Output of ${webToolProc.toolName} ]]\n\n<think>\n${output}\n</think>`;
+            webToolProc.message.functionResponse = output;
+            webToolProc.message.rawContent = content;
+            webToolProc.message.content = content;
+            if (webToolProc.stopped) {
+                webToolProc.stopped = false;
+                return; // Don't continue: the user stopped it
+            }
+            requester.makeRequest(); // Continue with the results
+        }
+    }
+
     function handleFunctionCall(name, args: var, message: AiMessageData) {
         if (name === "switch_to_search_mode") {
             const modelId = root.currentModelId;
-            root.currentTool = "search"
-            root.postResponseHook = () => { root.currentTool = "functions" }
+            root.geminiSearchTurn = true;
+            root.postResponseHook = () => { root.geminiSearchTurn = false; }
             addFunctionOutputMessage(name, Translation.tr("Switched to search mode. Continue with the user's request."))
             requester.makeRequest();
+        } else if (name === "web_search" || name === "fetch_url") {
+            const argument = String((name === "web_search" ? args?.query : args?.url) ?? "").trim();
+            if (argument.length === 0) {
+                addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `%1`.").arg(name === "web_search" ? "query" : "url"));
+                requester.makeRequest(); // Let the model try again
+                return;
+            }
+            root.runWebTool(name, argument);
         } else if (name === "get_shell_config") {
             const configJson = CF.ObjectUtils.toPlainObject(Config.options)
             addFunctionOutputMessage(name, JSON.stringify(configJson));

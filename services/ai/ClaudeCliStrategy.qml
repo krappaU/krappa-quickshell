@@ -10,7 +10,7 @@ import qs.modules.common.functions as CF
  *   (sonnet, opus, haiku, ...). The effort level is `ai.claudeCli.effort`, read on each request.
  * - Requests are stateless: earlier turns are sent in the prompt inside <conversation_history>,
  *   so regenerating, deleting messages and loading saved chats work as with the HTTP models.
- * - No tools by default. The "search" tool enables the CLI's WebSearch/WebFetch, and attached
+ * - No tools by default. The search toggle enables the CLI's WebSearch/WebFetch, and attached
  *   files are readable through Read, limited to exactly those paths.
  * - Settings files (and their hooks), MCP servers, slash commands and session saving are off.
  */
@@ -84,12 +84,12 @@ ApiStrategy {
         };
     }
 
-    function buildRequestScript(model: AiModel, messages, systemPrompt: string, tool: string, filePath: string): string {
+    function buildRequestScript(model: AiModel, messages, systemPrompt: string, toolNames: var, filePath: string): string {
         const built = root.buildPrompt(messages, filePath);
 
         const tools = [];
         const allowed = [];
-        if (tool === "search") {
+        if ((toolNames ?? []).includes("search")) {
             tools.push("WebSearch", "WebFetch");
             allowed.push("WebSearch", "WebFetch");
         }

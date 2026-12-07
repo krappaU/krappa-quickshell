@@ -160,7 +160,7 @@ Know these before porting upstream code or "fixing" something back to upstream b
   `apps.manageUser` option were removed.
 - **Launcher** (`services/LauncherSearch.qml`): desktop apps launch via `uwsm app -- ...`. `sudo` commands and
   terminal apps go through zsh.
-- **AI** (`services/Ai.qml`): the default tool is `"none"` (`d078b8b`). Ollama models and `ai.extraModels` load
+- **AI** (`services/Ai.qml`): Ollama models and `ai.extraModels` load
   after the Ollama list finishes (`loadExtraModels`/`updateDefaultModel`), so a persisted model selection
   survives. The request runner process uses zsh.
   - **Model list:** there are no hardcoded models: upstream's Gemini, Mistral, GitHub Models and OpenRouter
@@ -195,8 +195,21 @@ Know these before porting upstream code or "fixing" something back to upstream b
       continues as a new session. The auto-saved `lastSession` file is gone. Old chat files were imported once as
       sessions (marker: `sessions/.imported-chats`).
     - Editing a message updates `rawContent` too, so the model sees the edit and it's saved.
+  - **Tools are toggles** (`ai.tools`, a list): `functions` (shell config, commands) and `search` can be on
+    together. Upstream's single `ai.tool` is migrated once (`ai.toolsMigrated`) and otherwise unused.
+    - `toolSupport` lists what each format can use; `requestToolsFor(model)` builds a request's tools.
+      `activeTools` (on and supported) is what strategies' `buildRequestScript()` gets as `toolNames`.
+    - Search is Google Search for Gemini, `WebSearch`/`WebFetch` for the Claude CLI, and for Ollama and Mistral the
+      `web_search`/`fetch_url` functions (`openAiWebTools`), run by `scripts/ai/web_tools.py` against SearXNG
+      (`ai.webSearch.searxngUrl`, with the `json` format enabled). `fetch_url` refuses local and private
+      addresses, redirects included.
+    - Gemini can't mix Google Search and functions in one request: with both on it gets `switch_to_search_mode`,
+      which gives it one search-only turn (`geminiSearchTurn`).
+    - The `openai` format gets no tools: `OpenAiApiStrategy` doesn't parse tool calls.
+    - UI: a toggle per supported tool in the input box (`ApiToolToggle.qml`), `/tool [NAME [on|off]]`,
+      `/tool none`, and switches plus the SearXNG address under Settings → Services → AI.
   - `/stop` (or the send button, which turns into a stop button while a reply streams in) kills the request's
-    whole process tree and keeps the partial reply. It also stops a running `run_shell_command`.
+    whole process tree and keeps the partial reply. It also stops a running `run_shell_command` or web tool.
   - `/effort` sets `ai.claudeCli.effort` or `ai.ollama.think`, depending on the current model.
   - The OpenAI-style function list is shared by the `openai`, `mistral` and `ollama` formats
     (`openAiFunctionTools`). `set_shell_config` now reports back and continues the turn.
@@ -219,7 +232,7 @@ Know these before porting upstream code or "fixing" something back to upstream b
   - Requests are stateless: earlier turns go into the prompt inside `<conversation_history>`.
   - Settings sources (and their hooks), MCP servers, slash commands and session saving are off. The script runs in
     `/tmp/quickshell/ai/claude-cli`.
-  - Tools: the `search` tool enables `WebSearch`/`WebFetch`, and attached files get `Read` limited to their exact
+  - Tools: the search toggle enables `WebSearch`/`WebFetch`, and attached files get `Read` limited to their exact
     paths. Thinking and tool activity go into `<think>` blocks.
   - Requests made while the previous process is still exiting are queued (`requester.requestQueued`) instead of
     being lost.

@@ -55,6 +55,47 @@ ContentPage {
         }
 
         ContentSubsection {
+            title: Translation.tr("Tools")
+            tooltip: Translation.tr("Also switchable from the sidebar's input box, or with /tool")
+
+            ConfigSwitch {
+                buttonIcon: "terminal"
+                text: Translation.tr("Functions: shell config and commands")
+                checked: Config.options.ai.tools.includes("functions")
+                onCheckedChanged: {
+                    const others = Config.options.ai.tools.filter(name => name !== "functions");
+                    if (checked !== Config.options.ai.tools.includes("functions")) Config.options.ai.tools = checked ? [...others, "functions"] : others;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Lets models read and change the shell config, and run commands (each command asks first)")
+                }
+            }
+
+            ConfigSwitch {
+                buttonIcon: "travel_explore"
+                text: Translation.tr("Web search")
+                checked: Config.options.ai.tools.includes("search")
+                onCheckedChanged: {
+                    const others = Config.options.ai.tools.filter(name => name !== "search");
+                    if (checked !== Config.options.ai.tools.includes("search")) Config.options.ai.tools = checked ? [...others, "search"] : others;
+                }
+                StyledToolTip {
+                    text: Translation.tr("Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).")
+                }
+            }
+
+            MaterialTextArea {
+                Layout.fillWidth: true
+                placeholderText: Translation.tr("SearXNG address for web search, e.g. http://127.0.0.1:8081")
+                text: Config.options.ai.webSearch.searxngUrl
+                wrapMode: TextEdit.NoWrap
+                onTextChanged: {
+                    Config.options.ai.webSearch.searxngUrl = text.trim();
+                }
+            }
+        }
+
+        ContentSubsection {
             title: Translation.tr("Ollama")
             tooltip: Translation.tr("Local models are listed from the Ollama server, refreshed each time the sidebar opens or with /refresh")
 

@@ -65,18 +65,9 @@ Item {
         },
         {
             name: "tool",
-            description: Translation.tr("Set the tool to use for the model."),
+            description: Translation.tr("Turn a tool on or off (functions, search), or list them"),
             execute: args => {
-                // console.log(args)
-                if (args.length == 0 || args[0] == "get") {
-                    Ai.addMessage(Translation.tr("Usage: %1tool TOOL_NAME").arg(root.commandPrefix), Ai.interfaceRole);
-                } else {
-                    const tool = args[0];
-                    const switched = Ai.setTool(tool);
-                    if (switched) {
-                        Ai.addMessage(Translation.tr("Tool set to: %1").arg(tool), Ai.interfaceRole);
-                    }
-                }
+                Ai.toolCommand(args);
             }
         },
         {
@@ -825,7 +816,7 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                             });
                         } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
                             root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
-                            const toolResults = Fuzzy.go(root.suggestionQuery, Ai.availableTools.map(tool => {
+                            const toolResults = Fuzzy.go(root.suggestionQuery, [...Ai.availableTools, "none"].map(tool => {
                                 return {
                                     name: Fuzzy.prepare(tool),
                                     obj: tool
@@ -839,7 +830,8 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                 return {
                                     name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "tool ") : ""}${tool.target}`,
                                     displayName: toolName,
-                                    description: Ai.toolDescriptions[toolName]
+                                    description: toolName === "none" ? Ai.toolDescriptions[toolName]
+                                        : `${Ai.toolDescriptions[toolName]} (${Ai.toolEnabled(toolName) ? Translation.tr("on, switch off") : Translation.tr("off, switch on")})`
                                 };
                             });
                         } else if (messageInputField.text.startsWith(root.commandPrefix)) {
@@ -988,11 +980,21 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.currentModel?.name ?? Translation.tr("No model")).arg(root.commandPrefix)
                 }
 
-                ApiInputBoxIndicator {
-                    // Tool indicator
-                    icon: "service_toolbox"
-                    text: Ai.currentTool.charAt(0).toUpperCase() + Ai.currentTool.slice(1)
-                    tooltipText: Translation.tr("Current tool: %1\nSet it with %2tool TOOL").arg(Ai.currentTool).arg(root.commandPrefix)
+                ButtonGroup {
+                    // Tool toggles, for the tools the current model can use
+                    padding: 0
+                    visible: Ai.availableTools.length > 0
+
+                    ApiToolToggle {
+                        tool: "functions"
+                        symbol: "terminal"
+                    }
+                    ApiToolToggle {
+                        tool: "search"
+                        symbol: "travel_explore"
+                        warning: Ai.webSearchNeedsSetup
+                        warningText: Translation.tr("Needs a SearXNG address: Settings → Services → AI")
+                    }
                 }
 
                 Item {

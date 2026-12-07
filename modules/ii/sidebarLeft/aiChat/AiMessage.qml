@@ -20,7 +20,34 @@ Rectangle {
     property bool renderMarkdown: true
     property bool editing: false
 
-    property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.messageData?.content ?? "")
+    // A tool's output, sent back to the model as a user message
+    readonly property bool isFunctionOutput: root.messageData?.role === "user" && (root.messageData?.functionName?.length ?? 0) > 0
+    property list<var> messageBlocks: StringUtils.splitMarkdownBlocks(root.editing ? (root.messageData?.content ?? "") : root.displayContent(root.messageData?.content ?? ""))
+
+    // The stored text keeps the "[[ Function: name(args) ]]" and "[[ Output of name ]]" markers (the strategies
+    // rely on them when rebuilding the history); they're only shown more readably
+    function displayContent(text) {
+        let result = text.replace(/\n*\[\[ Function: ([\w.-]+)\(([\s\S]*?)\) \]\]\n?/g, (match, name, argsText) => {
+            const summary = root.functionArgsSummary(argsText);
+            return `\n\n> 🔧 **${name}**${summary.length > 0 ? ` · ${summary}` : ""}\n\n`;
+        });
+        if (root.isFunctionOutput) result = result.replace(/^\[\[ Output of [^\]]* \]\]\n*/, "");
+        return result;
+    }
+
+    function functionArgsSummary(argsText) {
+        let summary = "";
+        try {
+            const args = JSON.parse(argsText);
+            const values = Object.entries(args ?? {});
+            summary = (values.length === 1 && typeof values[0][1] === "string") ? values[0][1]
+                : values.map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(", ");
+        } catch (e) {
+            summary = argsText;
+        }
+        summary = summary.replace(/\s+/g, " ").replace(/[`*_\[\]<>]/g, "").trim();
+        return summary.length > 140 ? summary.slice(0, 140).trim() + "…" : summary;
+    }
 
     anchors.left: parent?.left
     anchors.right: parent?.right
@@ -134,7 +161,8 @@ Rectangle {
                                 visible: !modelIcon.visible
                                 iconSize: Appearance.font.pixelSize.larger
                                 color: Appearance.m3colors.m3onSecondaryContainer
-                                text: messageData?.role == 'user' ? 'person' : 
+                                text: root.isFunctionOutput ? 'build' :
+                                messageData?.role == 'user' ? 'person' : 
                                     messageData?.role == 'interface' ? 'settings' : 
                                     messageData?.role == 'assistant' ? 'neurology' : 
                                     'computer'
@@ -149,6 +177,7 @@ Rectangle {
                             font.pixelSize: Appearance.font.pixelSize.normal
                             color: Appearance.m3colors.m3onSecondaryContainer
                             text: messageData?.role == 'assistant' ? (Ai.models[messageData?.model]?.name ?? messageData?.model ?? '') :
+                                root.isFunctionOutput ? Translation.tr("Output of %1").arg(messageData.functionName) :
                                 (messageData?.role == 'user' && SystemInfo.username) ? SystemInfo.username :
                                 Translation.tr("Interface")
                         }

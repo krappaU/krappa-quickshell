@@ -91,7 +91,9 @@ Item {
                     id: thinkBlockLanguage
                     Layout.fillWidth: false
                     Layout.alignment: Qt.AlignLeft
-                    text: root.completed ? Translation.tr("Thought") : (Translation.tr("Thinking") + ".".repeat(Math.random() * 4))
+                    // A tool's output is shown in a think block too
+                    text: (root.messageData?.role === "user" && (root.messageData?.functionName?.length ?? 0) > 0) ? Translation.tr("Output")
+                        : root.completed ? Translation.tr("Thought") : (Translation.tr("Thinking") + ".".repeat(Math.random() * 4))
                 }
                 Item { Layout.fillWidth: true }
                 RippleButton { // Expand button
