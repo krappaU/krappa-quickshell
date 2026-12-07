@@ -98,6 +98,13 @@ Singleton {
                     property list<string> models: ["sonnet", "opus", "haiku"] // Aliases or full model names for --model
                     property string effort: "" // low, medium, high, xhigh, max; empty = CLI default
                 }
+                // Local Ollama models, talked to over Ollama's native /api/chat
+                property JsonObject ollama: JsonObject {
+                    property string host: "" // Empty = $OLLAMA_HOST, else http://localhost:11434
+                    property int contextLength: 0 // num_ctx in tokens; 0 = Ollama's default
+                    property string keepAlive: "" // How long the model stays loaded, e.g. "10m", "-1"; empty = Ollama's default
+                    property string think: "" // off, low, medium, high; empty = model default
+                }
                 property list<var> extraModels: [
                     {
                         "api_format": "openai", // Most of the time you want "openai". Use "gemini" for Google's models

@@ -162,7 +162,23 @@ Know these before porting upstream code or "fixing" something back to upstream b
   terminal apps go through zsh.
 - **AI** (`services/Ai.qml`): the default tool is `"none"` (`d078b8b`). Ollama models and `ai.extraModels` load
   after the Ollama list finishes (`loadExtraModels`/`updateDefaultModel`), so a persisted model selection
-  survives. The request runner process uses zsh.
+  survives. `updateDefaultModel` reassigns `models` so bindings that read `models[...]` update. The request
+  runner process uses zsh.
+  - `/stop` (or the send button, which turns into a stop button while a reply streams in) kills the request's
+    whole process tree and keeps the partial reply. It also stops a running `run_shell_command`.
+  - `/effort` sets `ai.claudeCli.effort` or `ai.ollama.think`, depending on the current model.
+  - The OpenAI-style function list is shared by the `openai`, `mistral` and `ollama` formats
+    (`openAiFunctionTools`). `set_shell_config` now reports back and continues the turn.
+- **Ollama** (`services/ai/OllamaApiStrategy.qml`, `services/ai/OllamaClient.qml`, `ai.ollama` in the config):
+  Ollama models use the native `/api/chat` (`api_format: "ollama"`), not `/v1/chat/completions`.
+  - Models come from `/api/tags` over HTTP (host: `ai.ollama.host`, else `$OLLAMA_HOST`, else localhost:11434), with
+    their capabilities. Tools and `think` are only sent to models that list them, since Ollama rejects them
+    otherwise. The list re-syncs when the left sidebar opens and with `/refresh`.
+  - Options: `contextLength` (`num_ctx`), `keepAlive`, `think` (off/low/medium/high). After each reply `/api/ps`
+    gives the context the loaded model runs with. At 90% full the chat shows a warning, since Ollama silently drops
+    the oldest messages.
+  - Attached PNG/JPEG/WebP/GIF/BMP images go in `images`, base64-encoded by the request script. The body is piped
+    to curl on stdin (no argument length limit), and earlier turns' images are resent.
 - **Claude Code CLI models** (`services/ai/ClaudeCliStrategy.qml`, `ai.claudeCli` in the config): when the `claude`
   binary is found (on `PATH`, then `~/.local/bin`; the systemd unit's `PATH` lacks the latter), `Ai.qml` adds
   `claude-cli-<alias>` models (sonnet, opus, haiku by default) with `api_format: "claude-cli"`. They run
@@ -176,6 +192,9 @@ Know these before porting upstream code or "fixing" something back to upstream b
     paths. Thinking and tool activity go into `<think>` blocks.
   - Requests made while the previous process is still exiting are queued (`requester.requestQueued`) instead of
     being lost.
+  - Effort is read from `ai.claudeCli.effort` on every request. `rate_limit_event` lines feed
+    `Ai.claudeRateLimit` (the sidebar's usage chip), and the result's `total_cost_usd` feeds the token chip's
+    tooltip. That cost is at API list prices: a subscription doesn't pay it.
 - **Smaller tweaks:** the To-Do section of the bar clock popup (`ClockWidgetPopup.qml`) is commented out.
   `ScreenCorners` uses `required property var screen`. `a19028f` silenced assorted QML warnings and debug logs
   in common widgets, regionSelector, waffle screenSnip and several services.

@@ -11,9 +11,8 @@ import qs.services.ai
 
 /**
  * Basic service to handle LLM chats. Supports Google's, OpenAI's and Mistral's API formats,
- * plus the local Claude Code CLI (`claude -p`, see ai/ClaudeCliStrategy.qml).
- * Limitations:
- * - For now functions only work with Gemini API format
+ * Ollama's native API (see ai/OllamaApiStrategy.qml) and the local Claude Code CLI
+ * (`claude -p`, see ai/ClaudeCliStrategy.qml).
  */
 Singleton {
     id: root
@@ -23,6 +22,7 @@ Singleton {
     property Component geminiApiStrategy: GeminiApiStrategy {}
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
+    property Component ollamaApiStrategy: OllamaApiStrategy {}
     property Component claudeCliStrategy: ClaudeCliStrategy {}
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
@@ -56,6 +56,31 @@ Singleton {
         property int input: -1
         property int output: -1
         property int total: -1
+        property real cost: -1 // Last request, in USD at API prices (Claude CLI)
+        property real chatCost: 0 // Sum over this chat
+        property int contextLength: -1 // Context the loaded Ollama model runs with
+    }
+    // Last rate_limit_event from the Claude CLI: subscription usage windows. Account-wide, so kept across chats.
+    property var claudeRateLimit: null
+    property bool contextWarningShown: false
+    readonly property bool responding: requester.running || commandExecutionProc.running
+
+    // Effort / thinking level, per backend. Stored in the config: ai.claudeCli.effort, ai.ollama.think
+    readonly property var effortLevels: ({
+        "claude-cli": ["low", "medium", "high", "xhigh", "max"],
+        "ollama": ["off", "low", "medium", "high"],
+    })
+    readonly property bool currentModelHasEffort: {
+        const format = root.currentModel?.api_format;
+        if (format === "claude-cli") return true;
+        if (format === "ollama") return (root.currentModel?.capabilities ?? []).includes("thinking");
+        return false;
+    }
+    readonly property string currentEffort: {
+        const format = root.currentModel?.api_format;
+        if (format === "claude-cli") return Config.options?.ai?.claudeCli?.effort ?? "";
+        if (format === "ollama") return Config.options?.ai?.ollama?.think ?? "";
+        return "";
     }
 
     function idForMessage(message) {
@@ -78,6 +103,56 @@ Singleton {
         "{WINDOWCLASS}": ToplevelManager.activeToplevel?.appId ?? "Unknown",
         "{DE}": `${SystemInfo.desktopEnvironment} (${SystemInfo.windowingSystem})`
     }
+
+    // OpenAI-style function declarations, shared by the OpenAI, Mistral and Ollama formats
+    readonly property var openAiFunctionTools: [
+        {
+            "type": "function",
+            "function": {
+                "name": "get_shell_config",
+                "description": "Get the desktop shell config file contents",
+                "parameters": { "type": "object", "properties": {} }
+            },
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "set_shell_config",
+                "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "key": {
+                            "type": "string",
+                            "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
+                        },
+                        "value": {
+                            "type": "string",
+                            "description": "The value to set, e.g. `true`"
+                        }
+                    },
+                    "required": ["key", "value"]
+                }
+            }
+        },
+        {
+            "type": "function",
+            "function": {
+                "name": "run_shell_command",
+                "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
+                "parameters": {
+                    "type": "object",
+                    "properties": {
+                        "command": {
+                            "type": "string",
+                            "description": "The bash command to run",
+                        },
+                    },
+                    "required": ["command"]
+                }
+            },
+        },
+    ]
 
     // Gemini: https://ai.google.dev/gemini-api/docs/function-calling
     // OpenAI: https://platform.openai.com/docs/guides/function-calling
@@ -132,107 +207,17 @@ Singleton {
             "none": []
         },
         "openai": {
-            "functions": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "get_shell_config",
-                        "description": "Get the desktop shell config file contents",
-                        "parameters": {}
-                    },
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "set_shell_config",
-                        "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "key": {
-                                    "type": "string",
-                                    "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                                },
-                                "value": {
-                                    "type": "string",
-                                    "description": "The value to set, e.g. `true`"
-                                }
-                            },
-                            "required": ["key", "value"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "run_shell_command",
-                        "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "command": {
-                                    "type": "string",
-                                    "description": "The bash command to run",
-                                },
-                            },
-                            "required": ["command"]
-                        }
-                    },
-                },
-            ],
+            "functions": root.openAiFunctionTools,
             "search": [],
             "none": [],
         },
         "mistral": {
-            "functions": [
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "get_shell_config",
-                        "description": "Get the desktop shell config file contents",
-                        "parameters": {}
-                    },
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "set_shell_config",
-                        "description": "Set a field in the desktop graphical shell config file. Must only be used after `get_shell_config`.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "key": {
-                                    "type": "string",
-                                    "description": "The key to set, e.g. `bar.borderless`. MUST NOT BE GUESSED, use `get_shell_config` to see what keys are available before setting.",
-                                },
-                                "value": {
-                                    "type": "string",
-                                    "description": "The value to set, e.g. `true`"
-                                }
-                            },
-                            "required": ["key", "value"]
-                        }
-                    }
-                },
-                {
-                    "type": "function",
-                    "function": {
-                        "name": "run_shell_command",
-                        "description": "Run a shell command in bash and get its output. Use this only for quick commands that don't require user interaction. For commands that require interaction, ask the user to run manually instead.",
-                        "parameters": {
-                            "type": "object",
-                            "properties": {
-                                "command": {
-                                    "type": "string",
-                                    "description": "The bash command to run",
-                                },
-                            },
-                            "required": ["command"]
-                        }
-                    },
-                },
-            ],
+            "functions": root.openAiFunctionTools,
             "search": [],
+            "none": [],
+        },
+        "ollama": {
+            "functions": root.openAiFunctionTools,
             "none": [],
         },
         // Claude Code CLI: "search" enables its WebSearch/WebFetch tools (see ClaudeCliStrategy)
@@ -360,6 +345,7 @@ Singleton {
         "openai": openaiApiStrategy.createObject(this),
         "gemini": geminiApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
+        "ollama": ollamaApiStrategy.createObject(this),
         "claude-cli": claudeCliStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
@@ -368,13 +354,19 @@ Singleton {
 
     Component.onCompleted: {
         setModel(currentModelId, false, false); // Do necessary setup for model
-        if (Config.ready) findClaudeCli.running = true;
+        if (Config.ready) {
+            findClaudeCli.running = true;
+            root.refreshOllamaModels();
+        }
     }
 
     Connections {
         target: Config
         function onReadyChanged() {
-            if (Config.ready) findClaudeCli.running = true;
+            if (Config.ready) {
+                findClaudeCli.running = true;
+                root.refreshOllamaModels();
+            }
         }
     }
 
@@ -395,7 +387,6 @@ Singleton {
     function addClaudeCliModels(cliPath) {
         const options = Config.options?.ai?.claudeCli;
         if (!cliPath || !options?.enable || Config.options.policies.ai !== 1) return;
-        const effort = options.effort ?? "";
         for (const alias of options.models ?? []) {
             const id = root.safeModelName(`claude-cli-${alias}`).toLowerCase();
             if (root.models[id]) continue;
@@ -409,7 +400,6 @@ Singleton {
                 "model": alias,
                 "requires_key": false,
                 "api_format": "claude-cli",
-                "extraParams": { "effort": effort },
             });
         }
         root.updateDefaultModel();
@@ -452,43 +442,88 @@ Singleton {
         root.models[modelName] = aiModelComponent.createObject(this, data);
     }
 
-    Process {
-        id: getOllamaModels
-        running: true
-        command: ["bash", "-c", `${Directories.scriptPath}/ai/show-installed-ollama-models.sh`.replace(/file:\/\//, "")]
-        stdout: SplitParser {
-            onRead: data => {
-                try {
-                    if (data.length === 0) return;
-                    const dataJson = JSON.parse(data);
-                    root.modelList = [...root.modelList, ...dataJson];
-                    dataJson.forEach(model => {
-                        const safeModelName = root.safeModelName(model);
-                        root.addModel(safeModelName, {
-                            "name": guessModelName(model),
-                            "icon": guessModelLogo(model),
-                            "description": Translation.tr("Local Ollama model | %1").arg(model),
-                            "homepage": `https://ollama.com/library/${model}`,
-                            "endpoint": "http://localhost:11434/v1/chat/completions",
-                            "model": model,
-                            "requires_key": false,
-                        })
-                    });
+    OllamaClient {
+        id: ollamaClient
+    }
+    property var ollamaModelIds: []
+    property bool ollamaRefreshing: false
 
+    function describeOllamaModel(info) {
+        const details = [info.parameterSize, info.quantization].filter(text => text.length > 0);
+        const capabilities = (info.capabilities ?? []).filter(capability => capability !== "completion");
+        if (capabilities.length > 0) details.push(capabilities.join(", "));
+        if (info.contextLength > 0) details.push(Translation.tr("up to %1 tokens of context").arg(info.contextLength));
+        return Translation.tr("Local Ollama model | %1").arg(info.name) + (details.length > 0 ? `\n${details.join(" · ")}` : "");
+    }
 
-                    root.updateDefaultModel()
-
-                } catch (e) {
-                    console.log("Could not fetch Ollama models:", e);
-                }
+    /**
+     * Syncs the Ollama models with what the Ollama server has: adds new ones, updates existing ones
+     * and removes deleted ones (except the selected one). Runs at startup and when the sidebar opens.
+     */
+    function refreshOllamaModels(feedback = false) {
+        if (root.ollamaRefreshing) return;
+        root.ollamaRefreshing = true;
+        ollamaClient.fetchModels(list => {
+            root.ollamaRefreshing = false;
+            if (list === null) {
+                if (feedback) root.addMessage(Translation.tr("Couldn't reach Ollama at %1").arg(ollamaClient.host), root.interfaceRole);
+                root.loadExtraModels();
+                return;
             }
-        }
-        onExited: (exitCode, exitStatus) => {
-            root.loadExtraModels()
-        }
+            const ids = [];
+            let added = 0;
+            for (const info of list) {
+                const id = root.safeModelName(info.name);
+                const data = {
+                    "name": guessModelName(info.name),
+                    "icon": guessModelLogo(info.name),
+                    "description": root.describeOllamaModel(info),
+                    "homepage": `https://ollama.com/library/${info.name}`,
+                    "endpoint": ollamaClient.chatEndpoint,
+                    "model": info.name,
+                    "requires_key": false,
+                    "api_format": "ollama",
+                    "capabilities": info.capabilities ?? [],
+                };
+                const existing = root.models[id];
+                if (existing && root.ollamaModelIds.includes(id)) {
+                    for (const key in data) existing[key] = data[key];
+                } else if (!existing) {
+                    root.addModel(id, data);
+                    added++;
+                } else {
+                    continue; // An extra model with the same name: keep it
+                }
+                ids.push(id);
+            }
+            const removed = root.ollamaModelIds.filter(id => !ids.includes(id) && id !== root.currentModelId);
+            for (const id of removed) {
+                root.models[id].destroy();
+                delete root.models[id];
+            }
+            root.ollamaModelIds = [...ids, ...root.ollamaModelIds.filter(id => !ids.includes(id) && !removed.includes(id))];
+            root.loadExtraModels();
+            if (feedback) root.addMessage(Translation.tr("Ollama at %1: %2 models (%3 new, %4 removed)")
+                .arg(ollamaClient.host).arg(ids.length).arg(added).arg(removed.length), root.interfaceRole);
+        });
+    }
+
+    // Ollama drops the oldest messages once the context is full, without saying so: warn before that
+    function checkOllamaContext(model) {
+        const used = root.tokenCount.total;
+        if (used <= 0) return;
+        ollamaClient.fetchLoadedContextLength(model.model, contextLength => {
+            if (contextLength <= 0) return;
+            root.tokenCount.contextLength = contextLength;
+            if (root.contextWarningShown || used < contextLength * 0.9) return;
+            root.contextWarningShown = true;
+            root.addMessage(Translation.tr("This chat has used %1 of the %2 tokens of context %3 runs with. Once it's full, Ollama drops the oldest messages. Raise the context length in Settings → Services → AI, or start over with /clear.")
+                .arg(used).arg(contextLength).arg(model.name), root.interfaceRole);
+        });
     }
 
     function updateDefaultModel() {
+        root.models = Object.assign({}, root.models); // Notify bindings that read models[...]
         root.modelList = Object.keys(root.models);
 
         if (root.modelList.includes(root.currentModelId)) {
@@ -598,7 +633,7 @@ Singleton {
         if (modelList.indexOf(modelId) !== -1) {
             const model = models[modelId]
             // See if policy prevents online models
-            if (Config.options.policies.ai === 2 && !model.endpoint.includes("localhost")) {
+            if (Config.options.policies.ai === 2 && model.api_format !== "ollama" && !model.endpoint.includes("localhost")) {
                 root.addMessage(
                     Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
                     root.interfaceRole
@@ -608,6 +643,7 @@ Singleton {
             if (setPersistentState) Persistent.states.ai.model = modelId;
             if (feedback) root.addMessage(Translation.tr("Model set to %1").arg(model.name), root.interfaceRole);
             root.currentModel = model
+            root.tokenCount.contextLength = -1;
             if (model.requires_key) {
                 // If key not there show advice
                 if (root.apiKeysLoaded && (!root.apiKeys[model.key_id] || root.apiKeys[model.key_id].length === 0)) {
@@ -675,12 +711,72 @@ Singleton {
         root.addMessage(Translation.tr("Temperature: %1").arg(root.temperature), Ai.interfaceRole);
     }
 
+    function printEffort() {
+        const levels = root.effortLevels[root.currentModel?.api_format];
+        if (!levels) {
+            root.addMessage(Translation.tr("%1 has no effort setting").arg(root.currentModel?.name), Ai.interfaceRole);
+            return;
+        }
+        root.addMessage(Translation.tr("Effort: %1\n\nOptions: %2, default").arg(root.currentEffort || Translation.tr("default")).arg(levels.join(", ")), Ai.interfaceRole);
+    }
+
+    function setEffort(value) {
+        const format = root.currentModel?.api_format;
+        const levels = root.effortLevels[format];
+        if (!levels) {
+            root.addMessage(Translation.tr("%1 has no effort setting").arg(root.currentModel?.name), Ai.interfaceRole);
+            return;
+        }
+        let level = String(value ?? "").trim().toLowerCase();
+        if (level === "default") level = "";
+        if (level.length > 0 && !levels.includes(level)) {
+            root.addMessage(Translation.tr("Invalid effort level. Options: %1, default").arg(levels.join(", ")), Ai.interfaceRole);
+            return;
+        }
+        if (format === "claude-cli") Config.options.ai.claudeCli.effort = level;
+        else Config.options.ai.ollama.think = level;
+        let feedback = Translation.tr("Effort set to %1").arg(level || Translation.tr("default"));
+        if (format === "ollama" && !root.currentModelHasEffort)
+            feedback += "\n\n" + Translation.tr("%1 doesn't support thinking, so this applies to other models only").arg(root.currentModel.name);
+        root.addMessage(feedback, Ai.interfaceRole);
+    }
+
     function clearMessages() {
         root.messageIDs = [];
         root.messageByID = ({});
         root.tokenCount.input = -1;
         root.tokenCount.output = -1;
         root.tokenCount.total = -1;
+        root.tokenCount.cost = -1;
+        root.tokenCount.chatCost = 0;
+        root.tokenCount.contextLength = -1;
+        root.contextWarningShown = false;
+    }
+
+    // Kills a process and everything it started (curl, the claude CLI, a shell command's children)
+    function killProcessTree(pid) {
+        if (!pid) return;
+        Quickshell.execDetached(["bash", "-c", 'tree() { local c; for c in $(pgrep -P "$1"); do tree "$c"; done; echo "$1"; }; kill -TERM $(tree "$1") 2>/dev/null', "kill-tree", String(pid)]);
+    }
+
+    /**
+     * Stops the response being generated (keeping what arrived so far), or a running function command.
+     * Returns false if nothing was running.
+     */
+    function stopResponse() {
+        requester.requestQueued = false;
+        let stopped = false;
+        if (commandExecutionProc.running) {
+            commandExecutionProc.stopped = true;
+            root.killProcessTree(commandExecutionProc.processId);
+            stopped = true;
+        }
+        if (requester.running) {
+            requester.stopped = true;
+            root.killProcessTree(requester.processId);
+            stopped = true;
+        }
+        return stopped;
     }
 
     FileView {
@@ -695,9 +791,12 @@ Singleton {
         // A response counts as finished when its last line arrives, which can be a moment before
         // the process exits (noticeably so for the Claude CLI). Requests made in that window wait.
         property bool requestQueued: false
+        property bool stopped: false
 
         function markDone() {
             requester.message.done = true;
+            const model = root.models[requester.message.model];
+            if (model?.api_format === "ollama") root.checkOllamaContext(model);
             if (root.postResponseHook) {
                 root.postResponseHook();
                 root.postResponseHook = null; // Reset hook after use
@@ -718,6 +817,7 @@ Singleton {
 
             requester.currentStrategy = root.currentApiStrategy;
             requester.currentStrategy.reset(); // Reset strategy state
+            requester.stopped = false;
 
             /* Put API key in environment variable */
             if (model.requires_key) requester.environment[`${root.apiKeyEnvVarName}`] = root.apiKeys ? (root.apiKeys[model.key_id] ?? "") : ""
@@ -727,7 +827,8 @@ Singleton {
             const attachedFilePath = root.pendingFilePath;
             const messageArray = root.messageIDs.map(id => root.messageByID[id]);
             const filteredMessageArray = messageArray.filter(message => message.role !== Ai.interfaceRole);
-            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, root.tools[model.api_format]?.[root.currentTool] ?? [], root.pendingFilePath);
+            const requestTools = root.tools[model.api_format]?.[root.currentTool] ?? [];
+            const data = root.currentApiStrategy.buildRequestData(model, filteredMessageArray, root.systemPrompt, root.temperature, requestTools, root.pendingFilePath);
             // console.log("[Ai] Request data: ", JSON.stringify(data, null, 2));
 
             let requestHeaders = {
@@ -771,7 +872,7 @@ Singleton {
             }
 
             /* Create command string: the strategy's own (e.g. a CLI), else curl */
-            let scriptRequestContent = requester.currentStrategy.buildRequestScript(model, filteredMessageArray, root.systemPrompt, root.currentTool, attachedFilePath)
+            let scriptRequestContent = requester.currentStrategy.buildRequestScript(model, filteredMessageArray, root.systemPrompt, root.currentTool, attachedFilePath, root.temperature, requestTools)
             if (!scriptRequestContent) {
                 scriptRequestContent = `curl --no-buffer "${endpoint}"`
                     + ` ${headerString}`
@@ -809,6 +910,11 @@ Singleton {
                         root.tokenCount.output = result.tokenUsage.output;
                         root.tokenCount.total = result.tokenUsage.total;
                     }
+                    if (typeof result.cost === "number") {
+                        root.tokenCount.cost = result.cost;
+                        root.tokenCount.chatCost += result.cost;
+                    }
+                    if (result.rateLimit) root.claudeRateLimit = result.rateLimit;
                     if (result.finished) {
                         requester.markDone();
                     }
@@ -822,12 +928,22 @@ Singleton {
         }
 
         onExited: (exitCode, exitStatus) => {
-            const result = requester.currentStrategy.onRequestFinished(requester.message);
-
-            if (result.finished) {
-                requester.markDone();
-            } else if (!requester.message.done) {
-                requester.markDone();
+            if (requester.stopped) {
+                // Close a thinking block cut off midway, so the rest isn't shown as thinking
+                const content = requester.message.content;
+                if ((content.match(/<think>/g) ?? []).length > (content.match(/<\/think>/g) ?? []).length) {
+                    requester.message.content += "\n\n</think>\n\n";
+                    requester.message.rawContent += "\n\n</think>\n\n";
+                }
+                const note = `\n\n*${Translation.tr("Stopped")}*`;
+                requester.message.content += note;
+                requester.message.rawContent += note;
+                requester.stopped = false;
+                requester.message.thinking = false;
+                if (!requester.message.done) requester.markDone();
+            } else {
+                const result = requester.currentStrategy.onRequestFinished(requester.message);
+                if (result.finished || !requester.message.done) requester.markDone();
             }
 
             // Handle error responses
@@ -902,6 +1018,7 @@ Singleton {
         commandExecutionProc.message = responseMessage;
         commandExecutionProc.baseMessageContent = responseMessage.content;
         commandExecutionProc.shellCommand = message.functionCall.args.command;
+        commandExecutionProc.stopped = false;
         commandExecutionProc.running = true; // Start the command execution
     }
 
@@ -910,6 +1027,7 @@ Singleton {
         property string shellCommand: ""
         property AiMessageData message
         property string baseMessageContent: ""
+        property bool stopped: false
         command: ["bash", "-c", shellCommand]
         stdout: SplitParser {
             onRead: (output) => {
@@ -920,6 +1038,11 @@ Singleton {
             }
         }
         onExited: (exitCode, exitStatus) => {
+            if (commandExecutionProc.stopped) {
+                commandExecutionProc.stopped = false;
+                commandExecutionProc.message.functionResponse += `[[ Command stopped by user ]]\n`;
+                return; // Don't continue: the user stopped it
+            }
             commandExecutionProc.message.functionResponse += `[[ Command exited with code ${exitCode} (${exitStatus}) ]]\n`;
             requester.makeRequest(); // Continue
         }
@@ -944,6 +1067,8 @@ Singleton {
             const key = args.key;
             const value = args.value;
             Config.setNestedValue(key, value);
+            addFunctionOutputMessage(name, Translation.tr("Set %1 to %2").arg(key).arg(value));
+            requester.makeRequest(); // Let the model confirm
         } else if (name === "run_shell_command") {
             if (!args.command || args.command.length === 0) {
                 addFunctionOutputMessage(name, Translation.tr("Invalid arguments. Must provide `command`."));

@@ -10,5 +10,5 @@ QtObject {
     function buildScriptFileSetup(filePath) { return "" } // Default: no setup
     function finalizeScriptContent(scriptContent: string): string { return scriptContent } // Optionally modify/finalize script
     // Non-empty result replaces the curl request in the script (for backends that aren't HTTP APIs, e.g. a CLI)
-    function buildRequestScript(model: AiModel, messages, systemPrompt: string, tool: string, filePath: string): string { return "" }
+    function buildRequestScript(model: AiModel, messages, systemPrompt: string, tool: string, filePath: string, temperature: real, tools: list<var>): string { return "" }
 }

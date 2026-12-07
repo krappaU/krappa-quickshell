@@ -34,6 +34,79 @@ ContentPage {
                 text: Translation.tr("Adds Claude models that run through the local `claude` CLI with its own login,\nso a Claude subscription works without an API key. Takes effect after a shell restart.")
             }
         }
+
+        ContentSubsection {
+            title: Translation.tr("Claude CLI effort")
+            tooltip: Translation.tr("How much the Claude CLI models think. Also settable with /effort in the sidebar.")
+            ConfigSelectionArray {
+                currentValue: Config.options.ai.claudeCli.effort
+                onSelected: newValue => {
+                    Config.options.ai.claudeCli.effort = newValue;
+                }
+                options: [
+                    { displayName: Translation.tr("Default"), icon: "auto_mode", value: "" },
+                    { displayName: Translation.tr("Low"), icon: "signal_cellular_1_bar", value: "low" },
+                    { displayName: Translation.tr("Medium"), icon: "signal_cellular_2_bar", value: "medium" },
+                    { displayName: Translation.tr("High"), icon: "signal_cellular_3_bar", value: "high" },
+                    { displayName: Translation.tr("Extra high"), icon: "signal_cellular_4_bar", value: "xhigh" },
+                    { displayName: Translation.tr("Max"), icon: "bolt", value: "max" }
+                ]
+            }
+        }
+
+        ContentSubsection {
+            title: Translation.tr("Ollama")
+            tooltip: Translation.tr("Local models are listed from the Ollama server, refreshed each time the sidebar opens or with /refresh")
+
+            MaterialTextArea {
+                Layout.fillWidth: true
+                placeholderText: Translation.tr("Ollama address (empty: $OLLAMA_HOST, else localhost:11434)")
+                text: Config.options.ai.ollama.host
+                wrapMode: TextEdit.NoWrap
+                onTextChanged: {
+                    Config.options.ai.ollama.host = text.trim();
+                }
+            }
+
+            ConfigSpinBox {
+                icon: "width_full"
+                text: Translation.tr("Context length (tokens, 0 = Ollama's default)")
+                value: Config.options.ai.ollama.contextLength
+                from: 0
+                to: 1048576
+                stepSize: 4096
+                onValueChanged: {
+                    Config.options.ai.ollama.contextLength = value;
+                }
+                StyledToolTip {
+                    text: Translation.tr("More context remembers longer chats but needs more VRAM.\nThe model reloads when this changes.")
+                }
+            }
+
+            MaterialTextArea {
+                Layout.fillWidth: true
+                placeholderText: Translation.tr("Keep loaded for (e.g. 10m, 1h, -1 = forever; empty = Ollama's default)")
+                text: Config.options.ai.ollama.keepAlive
+                wrapMode: TextEdit.NoWrap
+                onTextChanged: {
+                    Config.options.ai.ollama.keepAlive = text.trim();
+                }
+            }
+
+            ConfigSelectionArray {
+                currentValue: Config.options.ai.ollama.think
+                onSelected: newValue => {
+                    Config.options.ai.ollama.think = newValue;
+                }
+                options: [
+                    { displayName: Translation.tr("Model default"), icon: "auto_mode", value: "" },
+                    { displayName: Translation.tr("No thinking"), icon: "block", value: "off" },
+                    { displayName: Translation.tr("Low"), icon: "signal_cellular_1_bar", value: "low" },
+                    { displayName: Translation.tr("Medium"), icon: "signal_cellular_2_bar", value: "medium" },
+                    { displayName: Translation.tr("High"), icon: "signal_cellular_4_bar", value: "high" }
+                ]
+            }
+        }
     }
 
     ContentSection {

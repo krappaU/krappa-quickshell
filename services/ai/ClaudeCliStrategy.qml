@@ -1,12 +1,13 @@
 import QtQuick
+import qs.modules.common
 import qs.modules.common.functions as CF
 
 /**
  * Runs the local Claude Code CLI (`claude -p`) instead of calling an HTTP API, so a Claude
  * subscription login can be used without an API key.
  *
- * - The model's `endpoint` holds the path of the `claude` binary, `model` the model alias
- *   (sonnet, opus, haiku, ...) and `extraParams.effort` an optional effort level.
+ * - The model's `endpoint` holds the path of the `claude` binary and `model` the model alias
+ *   (sonnet, opus, haiku, ...). The effort level is `ai.claudeCli.effort`, read on each request.
  * - Requests are stateless: earlier turns are sent in the prompt inside <conversation_history>,
  *   so regenerating, deleting messages and loading saved chats work as with the HTTP models.
  * - No tools by default. The "search" tool enables the CLI's WebSearch/WebFetch, and attached
@@ -110,7 +111,7 @@ ApiStrategy {
             "--system-prompt", systemPrompt + (built.hasHistory ? root.historyNote : ""),
         ];
         if (allowed.length > 0) args.push("--allowedTools", allowed.join(","));
-        const effort = model.extraParams?.effort ?? "";
+        const effort = Config.options?.ai?.claudeCli?.effort ?? "";
         if (effort.length > 0) args.push("--effort", effort);
 
         return `mkdir -p ${root.quote(root.workingDirectory)} && cd ${root.quote(root.workingDirectory)} || exit 1\n`
@@ -200,6 +201,10 @@ ApiStrategy {
             return {};
         }
 
+        if (data.type === "rate_limit_event") {
+            return { rateLimit: data.rate_limit_info ?? null };
+        }
+
         if (data.type === "result") {
             root.sawResult = true;
             root.closeThink(message);
@@ -213,6 +218,7 @@ ApiStrategy {
             return {
                 finished: true,
                 tokenUsage: { input: input, output: output, total: input + output },
+                cost: data.total_cost_usd,
             };
         }
 

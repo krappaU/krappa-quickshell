@@ -45,7 +45,7 @@ Item {
     property var allCommands: [
         {
             name: "attach",
-            description: Translation.tr("Attach a file. Only works with Gemini."),
+            description: Translation.tr("Attach a file. Works with Gemini, Claude CLI models and (images only) Ollama models."),
             execute: args => {
                 Ai.attachFile(args.join(" ").trim());
             }
@@ -124,6 +124,31 @@ Item {
             description: Translation.tr("Clear chat history"),
             execute: () => {
                 Ai.clearMessages();
+            }
+        },
+        {
+            name: "stop",
+            description: Translation.tr("Stop the response being generated"),
+            execute: () => {
+                if (!Ai.stopResponse()) Ai.addMessage(Translation.tr("Nothing to stop"), Ai.interfaceRole);
+            }
+        },
+        {
+            name: "effort",
+            description: Translation.tr("Set the effort (thinking) level: Claude CLI and Ollama models"),
+            execute: args => {
+                if (args.length == 0 || args[0] == "get") {
+                    Ai.printEffort();
+                } else {
+                    Ai.setEffort(args[0]);
+                }
+            }
+        },
+        {
+            name: "refresh",
+            description: Translation.tr("Reload the list of Ollama models"),
+            execute: () => {
+                Ai.refreshOllamaModels(true);
             }
         },
         {
@@ -215,6 +240,33 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
         // Always scroll to bottom when user sends a message
         messageListView.followOutput = true;
         messageListView.scrollToEnd();
+    }
+
+    // Pick up models pulled or deleted since the last look
+    Connections {
+        target: GlobalStates
+        function onSidebarLeftOpenChanged() {
+            if (GlobalStates.sidebarLeftOpen) Ai.refreshOllamaModels();
+        }
+    }
+
+    function formatCost(value) {
+        return `$${value < 0.01 ? value.toFixed(4) : value.toFixed(2)}`;
+    }
+
+    function formatRateLimitWindow(name, window) {
+        if (!window) return "";
+        const percent = Math.round((window.utilization ?? 0) * 100);
+        const resets = window.resetsAt ? Qt.formatDateTime(new Date(window.resetsAt * 1000), "ddd hh:mm") : "?";
+        return Translation.tr("%1: %2% used, resets %3").arg(name).arg(percent).arg(resets);
+    }
+
+    property var claudeRateLimitWindows: Ai.claudeRateLimit?.unifiedWindows ?? {}
+    property real claudeUsagePercent: {
+        const fiveHour = root.claudeRateLimitWindows.five_hour?.utilization ?? -1;
+        const sevenDay = root.claudeRateLimitWindows.seven_day?.utilization ?? -1;
+        const highest = Math.max(fiveHour, sevenDay);
+        return highest < 0 ? -1 : Math.round(highest * 100);
     }
 
     Process {
@@ -324,25 +376,63 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     anchors.centerIn: parent
                     spacing: 10
 
+                    property bool isClaudeCli: Ai.currentModel?.api_format === "claude-cli"
+                    property bool showKey: Ai.currentModel?.requires_key ?? false
+                    property bool showTemperature: !isClaudeCli
+                    property bool showEffort: Ai.currentModelHasEffort
+                    property bool showUsage: isClaudeCli && root.claudeUsagePercent >= 0
+                    property bool showTokens: Ai.tokenCount.total > 0
+
                     StatusItem {
+                        visible: statusRowLayout.showKey
                         icon: Ai.currentModelHasApiKey ? "key" : "key_off"
                         statusText: ""
                         description: Ai.currentModelHasApiKey ? Translation.tr("API key is set\nChange with /key YOUR_API_KEY") : Translation.tr("No API key\nSet it with /key YOUR_API_KEY")
                     }
-                    StatusSeparator {}
+                    StatusSeparator {
+                        visible: statusRowLayout.showKey && statusRowLayout.showTemperature
+                    }
                     StatusItem {
+                        visible: statusRowLayout.showTemperature
                         icon: "device_thermostat"
                         statusText: Ai.temperature.toFixed(1)
                         description: Translation.tr("Temperature\nChange with /temp VALUE")
                     }
                     StatusSeparator {
-                        visible: Ai.tokenCount.total > 0
+                        visible: statusRowLayout.showEffort && (statusRowLayout.showKey || statusRowLayout.showTemperature)
                     }
                     StatusItem {
-                        visible: Ai.tokenCount.total > 0
+                        visible: statusRowLayout.showEffort
+                        icon: "psychology"
+                        statusText: Ai.currentEffort.length > 0 ? Ai.currentEffort : Translation.tr("default")
+                        description: Translation.tr("Effort (thinking level)\nChange with /effort LEVEL")
+                    }
+                    StatusSeparator {
+                        visible: statusRowLayout.showUsage && (statusRowLayout.showKey || statusRowLayout.showTemperature || statusRowLayout.showEffort)
+                    }
+                    StatusItem {
+                        visible: statusRowLayout.showUsage
+                        icon: "speed"
+                        statusText: `${root.claudeUsagePercent}%`
+                        description: [
+                            Translation.tr("Claude subscription usage"),
+                            root.formatRateLimitWindow(Translation.tr("5-hour limit"), root.claudeRateLimitWindows.five_hour),
+                            root.formatRateLimitWindow(Translation.tr("Weekly limit"), root.claudeRateLimitWindows.seven_day),
+                            (Ai.claudeRateLimit?.status ?? "allowed") !== "allowed" ? Translation.tr("Status: %1").arg(Ai.claudeRateLimit.status) : "",
+                        ].filter(line => line.length > 0).join("\n")
+                    }
+                    StatusSeparator {
+                        visible: statusRowLayout.showTokens
+                    }
+                    StatusItem {
+                        visible: statusRowLayout.showTokens
                         icon: "token"
                         statusText: Ai.tokenCount.total
-                        description: Translation.tr("Total token count\nInput: %1\nOutput: %2").arg(Ai.tokenCount.input).arg(Ai.tokenCount.output)
+                        description: [
+                            Translation.tr("Total token count\nInput: %1\nOutput: %2").arg(Ai.tokenCount.input).arg(Ai.tokenCount.output),
+                            Ai.tokenCount.contextLength > 0 ? Translation.tr("Context window: %1").arg(Ai.tokenCount.contextLength) : "",
+                            Ai.tokenCount.cost >= 0 ? Translation.tr("Cost at API prices: %1 last request, %2 this chat\n(covered by your subscription)").arg(root.formatCost(Ai.tokenCount.cost)).arg(root.formatCost(Ai.tokenCount.chatCost)) : "",
+                        ].filter(line => line.length > 0).join("\n")
                     }
                 }
             }
@@ -622,6 +712,25 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                                     description: Translation.tr(`Load chat from %1`).arg(file.target)
                                 };
                             });
+                        } else if (messageInputField.text.startsWith(`${root.commandPrefix}effort`)) {
+                            root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
+                            const levels = [...(Ai.effortLevels[Ai.currentModel?.api_format] ?? []), "default"];
+                            const effortResults = Fuzzy.go(root.suggestionQuery, levels.map(level => {
+                                return {
+                                    name: Fuzzy.prepare(level),
+                                    obj: level
+                                };
+                            }), {
+                                all: true,
+                                key: "name"
+                            });
+                            root.suggestionList = effortResults.map(level => {
+                                return {
+                                    name: `${messageInputField.text.trim().split(" ").length == 1 ? (root.commandPrefix + "effort ") : ""}${level.target}`,
+                                    displayName: level.target,
+                                    description: Translation.tr("Set effort to %1").arg(level.target)
+                                };
+                            });
                         } else if (messageInputField.text.startsWith(`${root.commandPrefix}tool`)) {
                             root.suggestionQuery = messageInputField.text.split(" ")[1] ?? "";
                             const toolResults = Fuzzy.go(root.suggestionQuery, Ai.availableTools.map(tool => {
@@ -715,20 +824,25 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     }
                 }
 
-                RippleButton { // Send button
+                RippleButton { // Send button; stop button while a response is coming in and nothing is typed
                     id: sendButton
+                    property bool stopMode: Ai.responding && messageInputField.text.length === 0
                     Layout.alignment: Qt.AlignTop
                     Layout.rightMargin: 5
                     implicitWidth: 40
                     implicitHeight: 40
                     buttonRadius: Appearance.rounding.small
-                    enabled: messageInputField.text.length > 0
+                    enabled: stopMode || messageInputField.text.length > 0
                     toggled: enabled
 
                     MouseArea {
                         anchors.fill: parent
                         cursorShape: sendButton.enabled ? Qt.PointingHandCursor : Qt.ArrowCursor
                         onClicked: {
+                            if (sendButton.stopMode) {
+                                Ai.stopResponse();
+                                return;
+                            }
                             const inputText = messageInputField.text;
                             root.handleInput(inputText);
                             messageInputField.clear();
@@ -740,7 +854,12 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                         horizontalAlignment: Text.AlignHCenter
                         iconSize: 22
                         color: sendButton.enabled ? Appearance.m3colors.m3onPrimary : Appearance.colors.colOnLayer2Disabled
-                        text: "arrow_upward"
+                        text: sendButton.stopMode ? "stop" : "arrow_upward"
+                    }
+
+                    StyledToolTip {
+                        text: Translation.tr("Stop the response")
+                        extraVisibleCondition: sendButton.stopMode
                     }
                 }
             }

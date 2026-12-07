@@ -11,8 +11,9 @@ import QtQuick;
  * - key_id: The identifier of the API key. Use the same identifier for models that can be accessed with the same key.
  * - key_get_link: Link to get an API key
  * - key_get_description: Description of pricing and how to get an API key
- * - api_format: The API format of the model. Can be "openai" or "gemini". Default is "openai".
+ * - api_format: The API format of the model: "openai", "gemini", "mistral", "ollama" or "claude-cli". Default is "openai".
  * - extraParams: Extra parameters to be passed to the model. This is a JSON object.
+ * - capabilities: What the model supports, as Ollama reports it (completion, vision, tools, thinking, ...)
  */
 
 QtObject {
@@ -29,4 +30,5 @@ QtObject {
     property string api_format: "openai"
     property var tools
     property var extraParams: ({})
+    property var capabilities: []
 }
