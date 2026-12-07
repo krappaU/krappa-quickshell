@@ -973,11 +973,11 @@ Inline w/ backslash and round brackets \\(e^{i\\pi} + 1 = 0\\)
                     },
                 ]
 
-                ApiInputBoxIndicator {
-                    // Model indicator
-                    icon: "api"
-                    text: Ai.currentModel?.name ?? Translation.tr("No model")
-                    tooltipText: Translation.tr("Current model: %1\nSet it with %2model MODEL").arg(Ai.currentModel?.name ?? Translation.tr("No model")).arg(root.commandPrefix)
+                ApiModelSelector {
+                    // Current model; click to switch
+                    commandPrefix: root.commandPrefix
+                    maxTextWidth: commandButtonsRow.width * 0.4
+                    onClosed: messageInputField.forceActiveFocus()
                 }
 
                 ButtonGroup {

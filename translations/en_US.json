@@ -354,7 +354,6 @@
   "Hour marks": "Hour marks",
   "Random osu! seasonal background\nImage is saved to ~/Pictures/Wallpapers": "Random osu! seasonal background\nImage is saved to ~/Pictures/Wallpapers",
   "Online | Google's model\nFast, can perform searches for up-to-date information": "Online | Google's model\nFast, can perform searches for up-to-date information",
-  "Current model: %1\nSet it with %2model MODEL": "Current model: %1\nSet it with %2model MODEL",
   "Select input device": "Select input device",
   "Connect to Wi-Fi": "Connect to Wi-Fi",
   "... and %1 more": "... and %1 more",
@@ -704,5 +703,10 @@
   "Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).": "Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).",
   "SearXNG address for web search, e.g. http://127.0.0.1:8081": "SearXNG address for web search, e.g. http://127.0.0.1:8081",
   "Output of %1": "Output of %1",
-  "Not answered": "Not answered"
+  "Not answered": "Not answered",
+  "Claude CLI": "Claude CLI",
+  "Other models": "Other models",
+  "No models. Install the Claude CLI, pull an Ollama model or add one to ai.extraModels.": "No models. Install the Claude CLI, pull an Ollama model or add one to ai.extraModels.",
+  "Current model: %1\nClick to switch, or use %2model MODEL": "Current model: %1\nClick to switch, or use %2model MODEL",
+  "Needs an API key: set it with /key YOUR_API_KEY": "Needs an API key: set it with /key YOUR_API_KEY"
 }

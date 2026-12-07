@@ -178,6 +178,9 @@ Know these before porting upstream code or "fixing" something back to upstream b
       again. Rebuilds don't call `setModel()`.
     - `refreshModels()` re-checks the Claude CLI and re-syncs Ollama. It runs when the left sidebar opens and
       on `/refresh`.
+    - Switching: the model name in the input box (`sidebarLeft/ApiModelSelector.qml`) opens a list of the models,
+      grouped by source, which also refreshes them. Picking one calls `setModel(id, false)`, so unlike
+      `/model MODEL` it adds no chat message.
   - **Chat sessions** (`services/ai/ChatSessionStore.qml`, `aiChat/ChatHistoryPanel.qml`): every chat is saved as
     it goes to `<state>/user/ai/sessions/<id>.json` (title, `titleSource`, created/updated, last model, messages).
     The shell keeps and resends the messages, so this works the same for every provider.
