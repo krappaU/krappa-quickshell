@@ -709,5 +709,6 @@
   "No models. Install the Claude CLI, pull an Ollama model or add one to ai.extraModels.": "No models. Install the Claude CLI, pull an Ollama model or add one to ai.extraModels.",
   "Current model: %1\nClick to switch, or use %2model MODEL": "Current model: %1\nClick to switch, or use %2model MODEL",
   "Needs an API key: set it with /key YOUR_API_KEY": "Needs an API key: set it with /key YOUR_API_KEY",
-  "Auto-hide toggle": "Auto-hide toggle"
+  "Auto-hide toggle": "Auto-hide toggle",
+  "Peripheral batteries": "Peripheral batteries"
 }

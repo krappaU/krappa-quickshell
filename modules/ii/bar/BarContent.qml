@@ -162,7 +162,7 @@ Item { // Bar content region
             anchors.verticalCenter: parent.verticalCenter
             implicitWidth: root.centerSideModuleWidth
             implicitHeight: rightCenterGroupContent.implicitHeight
-            visible: Config.options.bar.content.showClockWidget || (Config.options.bar.content.showUtilButtons && Config.options.bar.verbose) || (Config.options.bar.content.showBatteryIndicator && Battery.available)
+            visible: Config.options.bar.content.showClockWidget || (Config.options.bar.content.showUtilButtons && Config.options.bar.verbose) || (Config.options.bar.content.showBatteryIndicator && (Battery.available || PeripheralBatteries.available))
 
             onPressed: {
                 GlobalStates.sidebarRightOpen = !GlobalStates.sidebarRightOpen;
@@ -186,6 +186,11 @@ Item { // Bar content region
 
                 BatteryIndicator {
                     visible: Config.options.bar.content.showBatteryIndicator && root.useShortenedForm < 2 && Battery.available
+                    Layout.alignment: Qt.AlignVCenter
+                }
+
+                PeripheralBatteryIndicator {
+                    visible: Config.options.bar.content.showBatteryIndicator && root.useShortenedForm < 2 && PeripheralBatteries.available
                     Layout.alignment: Qt.AlignVCenter
                 }
             }

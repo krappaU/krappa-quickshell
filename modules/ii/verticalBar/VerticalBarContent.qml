@@ -148,11 +148,18 @@ Item { // Bar content region
             }
 
             HorizontalBarSeparator {
-                visible: Battery.available
+                visible: Battery.available || PeripheralBatteries.available
             }
 
             BatteryIndicator {
                 visible: Battery.available
+                Layout.fillWidth: true
+                Layout.fillHeight: false
+            }
+
+            Bar.PeripheralBatteryIndicator {
+                vertical: true
+                visible: PeripheralBatteries.available
                 Layout.fillWidth: true
                 Layout.fillHeight: false
             }
