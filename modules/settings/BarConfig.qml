@@ -235,6 +235,14 @@ ContentPage {
                     Config.options.bar.utilButtons.showScreenRecord = checked;
                 }
             }
+            ConfigSwitch {
+                buttonIcon: "shelf_auto_hide"
+                text: Translation.tr("Auto-hide toggle")
+                checked: Config.options.bar.utilButtons.showAutoHideToggle
+                onCheckedChanged: {
+                    Config.options.bar.utilButtons.showAutoHideToggle = checked;
+                }
+            }
         }
     }
 

@@ -154,5 +154,23 @@ Item {
                 }
             }
         }
+
+        Loader {
+            active: Config.options.bar.utilButtons.showAutoHideToggle
+            visible: Config.options.bar.utilButtons.showAutoHideToggle
+            sourceComponent: CircleUtilButton {
+                id: autoHideButton
+                Layout.alignment: Qt.AlignVCenter
+                toggled: Config.options.bar.autoHide.enable
+                onClicked: Config.options.bar.autoHide.enable = !Config.options.bar.autoHide.enable
+                MaterialSymbol {
+                    horizontalAlignment: Qt.AlignHCenter
+                    fill: 0
+                    text: "shelf_auto_hide"
+                    iconSize: Appearance.font.pixelSize.large
+                    color: autoHideButton.toggled ? Appearance.colors.colOnPrimary : Appearance.colors.colOnLayer2
+                }
+            }
+        }
     }
 }
