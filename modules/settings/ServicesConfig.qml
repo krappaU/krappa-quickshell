@@ -80,7 +80,7 @@ ContentPage {
                     if (checked !== Config.options.ai.tools.includes("search")) Config.options.ai.tools = checked ? [...others, "search"] : others;
                 }
                 StyledToolTip {
-                    text: Translation.tr("Gemini uses Google Search and Claude CLI models their own web search.\nOllama and Mistral models search through SearXNG (below).")
+                    text: Translation.tr("Gemini uses Google Search and Claude CLI models their own web search.\nOllama, llama-swap and Mistral models search through SearXNG (below).")
                 }
             }
 
@@ -96,8 +96,47 @@ ContentPage {
         }
 
         ContentSubsection {
+            title: Translation.tr("llama-swap")
+            tooltip: Translation.tr("Text chat models are listed from the llama-swap server, refreshed each time the sidebar opens or with /refresh. Image generation models aren't listed yet.")
+
+            ConfigSwitch {
+                buttonIcon: "power_settings_new"
+                text: Translation.tr("Enable llama-swap models")
+                checked: Config.options.ai.llamaSwap.enable
+                onCheckedChanged: {
+                    Config.options.ai.llamaSwap.enable = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("When off, the server isn't contacted and its models are removed from the list")
+                }
+            }
+
+            MaterialTextArea {
+                Layout.fillWidth: true
+                placeholderText: Translation.tr("llama-swap address (empty: $LLAMA_SWAP_HOST, else localhost:8080)")
+                text: Config.options.ai.llamaSwap.host
+                wrapMode: TextEdit.NoWrap
+                onTextChanged: {
+                    Config.options.ai.llamaSwap.host = text.trim();
+                }
+            }
+        }
+
+        ContentSubsection {
             title: Translation.tr("Ollama")
             tooltip: Translation.tr("Local models are listed from the Ollama server, refreshed each time the sidebar opens or with /refresh")
+
+            ConfigSwitch {
+                buttonIcon: "power_settings_new"
+                text: Translation.tr("Enable Ollama models")
+                checked: Config.options.ai.ollama.enable
+                onCheckedChanged: {
+                    Config.options.ai.ollama.enable = checked;
+                }
+                StyledToolTip {
+                    text: Translation.tr("When off, the server isn't contacted and its models are removed from the list")
+                }
+            }
 
             MaterialTextArea {
                 Layout.fillWidth: true

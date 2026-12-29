@@ -608,5 +608,14 @@
   "Use varying shapes for password characters": "Şifre karakterleri için değişen şekiller kullan",
   "Battery full": "Pil dolu",
   "Auto-hide toggle": "Otomatik gizleme geçişi",
-  "Peripheral batteries": "Çevre birimi pilleri"
+  "Peripheral batteries": "Çevre birimi pilleri",
+  "llama-swap": "llama-swap",
+  "Local llama-swap model | %1": "Local llama-swap model | %1",
+  "Couldn't reach llama-swap at %1": "Couldn't reach llama-swap at %1",
+  "llama-swap at %1: %2 models (%3 new, %4 removed)": "llama-swap at %1: %2 models (%3 new, %4 removed)",
+  "llama-swap address (empty: $LLAMA_SWAP_HOST, else localhost:8080)": "llama-swap address (empty: $LLAMA_SWAP_HOST, else localhost:8080)",
+  "Text chat models are listed from the llama-swap server, refreshed each time the sidebar opens or with /refresh. Image generation models aren't listed yet.": "Text chat models are listed from the llama-swap server, refreshed each time the sidebar opens or with /refresh. Image generation models aren't listed yet.",
+  "Enable Ollama models": "Enable Ollama models",
+  "Enable llama-swap models": "Enable llama-swap models",
+  "When off, the server isn't contacted and its models are removed from the list": "When off, the server isn't contacted and its models are removed from the list"
 }

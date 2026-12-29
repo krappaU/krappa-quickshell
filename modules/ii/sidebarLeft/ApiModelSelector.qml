@@ -19,6 +19,7 @@ RippleButton {
     readonly property var sourceNames: ({
         "claude-cli": Translation.tr("Claude CLI"),
         "ollama": Translation.tr("Ollama"),
+        "llama-swap": Translation.tr("llama-swap"),
         "extra": Translation.tr("Other models"),
     })
     // Headers and models in one list, in Ai.modelList's order (by source)
@@ -172,7 +173,7 @@ RippleButton {
                     Layout.margins: 10
                     color: Appearance.colors.colSubtext
                     wrapMode: Text.Wrap
-                    text: Translation.tr("No models. Install the Claude CLI, pull an Ollama model or add one to ai.extraModels.")
+                    text: Translation.tr("No models. Install the Claude CLI, pull an Ollama model, set up llama-swap or add one to ai.extraModels.")
                 }
 
                 Repeater {

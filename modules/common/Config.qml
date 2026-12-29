@@ -109,16 +109,23 @@ Singleton {
                 }
                 // Local Ollama models, talked to over Ollama's native /api/chat
                 property JsonObject ollama: JsonObject {
+                    property bool enable: true // When off, no models are listed and the server isn't contacted
                     property string host: "" // Empty = $OLLAMA_HOST, else http://localhost:11434
                     property int contextLength: 0 // num_ctx in tokens; 0 = Ollama's default
                     property string keepAlive: "" // How long the model stays loaded, e.g. "10m", "-1"; empty = Ollama's default
                     property string think: "" // off, low, medium, high; empty = model default
                 }
+                // Local llama-swap models, talked to over its OpenAI-compatible /v1/chat/completions.
+                // Only text chat models are listed from it for now (image generation ones are skipped).
+                property JsonObject llamaSwap: JsonObject {
+                    property bool enable: true // When off, no models are listed and the server isn't contacted
+                    property string host: "" // Empty = $LLAMA_SWAP_HOST, else http://localhost:8080
+                }
                 // Models to add to the list, e.g. an OpenRouter one (fields: see the comment above `models` in Ai.qml):
                 // { "api_format": "openai", "name": "DeepSeek R1", "model": "deepseek/deepseek-r1:free",
                 //   "endpoint": "https://openrouter.ai/api/v1/chat/completions", "requires_key": true,
                 //   "key_id": "openrouter", "key_get_link": "https://openrouter.ai/settings/keys", "icon": "deepseek-symbolic" }
-                // api_format: "openai" for most providers, "gemini" for Google's, "mistral", "ollama"
+                // api_format: "openai" for most providers, "gemini" for Google's, "mistral", "ollama", "llama-swap"
                 property list<var> extraModels: []
             }
 

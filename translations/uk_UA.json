@@ -342,5 +342,14 @@
   "To set an API key, pass it with the %4 command\n\nTo view the key, pass \"get\" with the command<br/>\n\n### For %1:\n\n**Link**: %2\n\n%3": "Щоб задати ключ API, передайте його командою %4\n\nЩоб переглянути ключ, передайте \"get\" командою<br/>\n\n### Для %1:\n\n**Лінк**: %2\n\n%3",
   "Online | Google's model\nNewer model that's slower than its predecessor but should deliver higher quality answers": "Онлайн | Модель Google\nНовіша модель, яка повільніша за свою попередницю, але має надавати якісніші відповіді",
   "Auto-hide toggle": "Перемикач автоприховування",
-  "Peripheral batteries": "Батареї периферійних пристроїв"
+  "Peripheral batteries": "Батареї периферійних пристроїв",
+  "llama-swap": "llama-swap",
+  "Local llama-swap model | %1": "Local llama-swap model | %1",
+  "Couldn't reach llama-swap at %1": "Couldn't reach llama-swap at %1",
+  "llama-swap at %1: %2 models (%3 new, %4 removed)": "llama-swap at %1: %2 models (%3 new, %4 removed)",
+  "llama-swap address (empty: $LLAMA_SWAP_HOST, else localhost:8080)": "llama-swap address (empty: $LLAMA_SWAP_HOST, else localhost:8080)",
+  "Text chat models are listed from the llama-swap server, refreshed each time the sidebar opens or with /refresh. Image generation models aren't listed yet.": "Text chat models are listed from the llama-swap server, refreshed each time the sidebar opens or with /refresh. Image generation models aren't listed yet.",
+  "Enable Ollama models": "Enable Ollama models",
+  "Enable llama-swap models": "Enable llama-swap models",
+  "When off, the server isn't contacted and its models are removed from the list": "When off, the server isn't contacted and its models are removed from the list"
 }

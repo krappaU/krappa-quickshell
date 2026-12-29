@@ -23,6 +23,7 @@ Singleton {
     property Component openaiApiStrategy: OpenAiApiStrategy {}
     property Component mistralApiStrategy: MistralApiStrategy {}
     property Component ollamaApiStrategy: OllamaApiStrategy {}
+    property Component llamaSwapApiStrategy: LlamaSwapApiStrategy {}
     property Component claudeCliStrategy: ClaudeCliStrategy {}
     readonly property string interfaceRole: "interface"
     readonly property string apiKeyEnvVarName: "API_KEY"
@@ -393,12 +394,13 @@ Singleton {
     // - functions: read/set the shell config, run commands (a command asks first). For the Claude CLI: its
     //   Bash/Read/Glob/Grep/Edit/Write, with its permission requests answered in the chat
     // - search: Google Search for Gemini, WebSearch/WebFetch for the Claude CLI, and web_search/fetch_url
-    //   through SearXNG for Ollama and Mistral
+    //   through SearXNG for Ollama, llama-swap and Mistral
     // The OpenAI format gets none: its strategy doesn't parse tool calls.
     readonly property var toolSupport: ({
         "gemini": ["functions", "search"],
         "mistral": ["functions", "search"],
         "ollama": ["functions", "search"],
+        "llama-swap": ["functions", "search"],
         "claude-cli": ["functions", "search"],
         "openai": [],
     })
@@ -461,7 +463,7 @@ Singleton {
         Config.options.ai.toolsMigrated = true;
     }
 
-    // Models come from the Claude CLI, the Ollama server and ai.extraModels (see rebuildModels()).
+    // Models come from the Claude CLI, the Ollama server, the llama-swap server and ai.extraModels (see rebuildModels()).
     // Model properties (also the fields of an ai.extraModels entry):
     // - name: Name of the model
     // - icon: Icon name of the model
@@ -472,7 +474,7 @@ Singleton {
     // - key_id: The identifier of the API key. Use the same identifier for models that can be accessed with the same key.
     // - key_get_link: Link to get an API key
     // - key_get_description: Description of pricing and how to get an API key
-    // - api_format: The API format of the model: "openai", "gemini", "mistral", "ollama" or "claude-cli". Default is "openai".
+    // - api_format: The API format of the model: "openai", "gemini", "mistral", "ollama", "llama-swap" or "claude-cli". Default is "openai".
     // - extraParams: Extra parameters to be passed to the model. This is a JSON object.
     property var models: ({})
     property var modelList: Object.keys(root.models)
@@ -495,6 +497,7 @@ Singleton {
         "gemini": geminiApiStrategy.createObject(this),
         "mistral": mistralApiStrategy.createObject(this),
         "ollama": ollamaApiStrategy.createObject(this),
+        "llama-swap": llamaSwapApiStrategy.createObject(this),
         "claude-cli": claudeCliStrategy.createObject(this),
     }
     property ApiStrategy currentApiStrategy: apiStrategies[models[currentModelId]?.api_format || "openai"]
@@ -528,10 +531,15 @@ Singleton {
     property string claudeCliPath: ""
     property var ollamaModelInfos: [] // Last list from the Ollama server
     property string ollamaModelInfosHost: "" // The host that list came from
-    property var modelSources: ({}) // id -> "claude-cli", "ollama" or "extra"
+    property var llamaSwapModelInfos: [] // Last text model list from the llama-swap server
+    property string llamaSwapModelInfosHost: "" // The host that list came from
+    property var modelSources: ({}) // id -> "claude-cli", "ollama", "llama-swap" or "extra"
     property bool ollamaRefreshing: false
     property bool ollamaRefreshQueued: false
     property bool ollamaRefreshFeedback: false
+    property bool llamaSwapRefreshing: false
+    property bool llamaSwapRefreshQueued: false
+    property bool llamaSwapRefreshFeedback: false
 
     onClaudeCliPathChanged: root.scheduleModelRebuild()
 
@@ -562,12 +570,19 @@ Singleton {
     Connections {
         target: Config.options?.ai?.ollama ?? null
         function onHostChanged() { root.refreshOllamaModels(); }
+        function onEnableChanged() { root.refreshOllamaModels(); }
+    }
+    Connections {
+        target: Config.options?.ai?.llamaSwap ?? null
+        function onHostChanged() { root.refreshLlamaSwapModels(); }
+        function onEnableChanged() { root.refreshLlamaSwapModels(); }
     }
 
-    // Re-checks the Claude CLI and re-syncs Ollama models. Runs when the sidebar opens and on /refresh.
+    // Re-checks the Claude CLI and re-syncs the Ollama and llama-swap models. Runs when the sidebar opens and on /refresh.
     function refreshModels(feedback = false) {
         root.findClaudeCliAgain();
         root.refreshOllamaModels(feedback);
+        root.refreshLlamaSwapModels(feedback);
     }
 
     function isLocalEndpoint(endpoint) {
@@ -593,9 +608,10 @@ Singleton {
             }
         }
         for (const info of root.ollamaModelInfos) add(root.safeModelName(info.name), "ollama", root.ollamaModelData(info));
+        for (const info of root.llamaSwapModelInfos) add(root.safeModelName(info.id), "llama-swap", root.llamaSwapModelData(info));
         for (const extra of Config.options.ai.extraModels ?? []) {
             if (!extra?.model) continue;
-            if (!onlineAllowed && extra.api_format !== "ollama" && !root.isLocalEndpoint(extra.endpoint)) continue;
+            if (!onlineAllowed && !["ollama", "llama-swap"].includes(extra.api_format) && !root.isLocalEndpoint(extra.endpoint)) continue;
             add(root.safeModelName(extra.model), "extra", extra);
         }
 
@@ -695,6 +711,9 @@ Singleton {
     OllamaClient {
         id: ollamaClient
     }
+    LlamaSwapClient {
+        id: llamaSwapClient
+    }
     function describeOllamaModel(info) {
         const details = [info.parameterSize, info.quantization].filter(text => text.length > 0);
         const capabilities = (info.capabilities ?? []).filter(capability => capability !== "completion");
@@ -723,6 +742,15 @@ Singleton {
      * sidebar opens, on /refresh and when the host changes.
      */
     function refreshOllamaModels(feedback = false) {
+        // Turned off in the config: the server isn't contacted and its models drop out
+        if (!(Config.options?.ai?.ollama?.enable ?? true)) {
+            if (root.ollamaModelInfos.length > 0) {
+                root.ollamaModelInfos = [];
+                root.ollamaModelInfosHost = "";
+                root.rebuildModels();
+            }
+            return;
+        }
         if (feedback) root.ollamaRefreshFeedback = true;
         if (root.ollamaRefreshing) {
             root.ollamaRefreshQueued = true; // e.g. the host changed while a fetch was running
@@ -760,6 +788,86 @@ Singleton {
             if (root.ollamaRefreshQueued) {
                 root.ollamaRefreshQueued = false;
                 root.refreshOllamaModels();
+            }
+        });
+    }
+
+    function describeLlamaSwapModel(info) {
+        const details = [];
+        if (info.contextLength > 0) details.push(Translation.tr("up to %1 tokens of context").arg(info.contextLength));
+        return Translation.tr("Local llama-swap model | %1").arg(info.name) + (details.length > 0 ? `\n${details.join("\n")}` : "");
+    }
+
+    function llamaSwapModelData(info) {
+        // llama-swap reports input and output modalities ("text+image->text"): image input is vision
+        const input = String(info.modality ?? "").split("->")[0];
+        const capabilities = input.split("+").map(part => part.trim()).includes("image") ? ["vision"] : [];
+        return {
+            "name": info.name,
+            "icon": guessModelLogo(info.id),
+            "description": root.describeLlamaSwapModel(info),
+            "homepage": "https://github.com/mostlygeek/llama-swap",
+            "endpoint": llamaSwapClient.chatEndpoint,
+            "model": info.id,
+            "requires_key": false,
+            "api_format": "llama-swap",
+            "capabilities": capabilities,
+            "modality": String(info.modality ?? ""),
+        };
+    }
+
+    /**
+     * Syncs the models with what the llama-swap server (ai.llamaSwap.host) lists, text chat models
+     * only. Like the Ollama sync: the selected model is kept even if it goes away, runs at startup,
+     * when the sidebar opens, on /refresh and when the host changes.
+     */
+    function refreshLlamaSwapModels(feedback = false) {
+        // Turned off in the config: the server isn't contacted and its models drop out
+        if (!(Config.options?.ai?.llamaSwap?.enable ?? true)) {
+            if (root.llamaSwapModelInfos.length > 0) {
+                root.llamaSwapModelInfos = [];
+                root.llamaSwapModelInfosHost = "";
+                root.rebuildModels();
+            }
+            return;
+        }
+        if (feedback) root.llamaSwapRefreshFeedback = true;
+        if (root.llamaSwapRefreshing) {
+            root.llamaSwapRefreshQueued = true; // e.g. the host changed while a fetch was running
+            return;
+        }
+        root.llamaSwapRefreshing = true;
+        const host = llamaSwapClient.host;
+        llamaSwapClient.fetchModels(list => {
+            const showFeedback = root.llamaSwapRefreshFeedback;
+            root.llamaSwapRefreshFeedback = false;
+            root.llamaSwapRefreshing = false;
+            if (list === null) {
+                if (showFeedback) root.addMessage(Translation.tr("Couldn't reach llama-swap at %1").arg(host), root.interfaceRole);
+                // Keep the last list only if it came from this host: it may just be restarting
+                if (root.llamaSwapModelInfosHost !== host) {
+                    root.llamaSwapModelInfos = [];
+                    root.llamaSwapModelInfosHost = host;
+                    root.rebuildModels();
+                }
+            } else {
+                const previousNames = root.llamaSwapModelInfosHost === host ? root.llamaSwapModelInfos.map(info => info.id) : [];
+                const names = list.map(info => info.id);
+                const selected = root.llamaSwapModelInfos.find(info => root.safeModelName(info.id) === root.currentModelId);
+                if (selected && root.llamaSwapModelInfosHost === host && !names.includes(selected.id)) list.push(selected);
+                root.llamaSwapModelInfos = list;
+                root.llamaSwapModelInfosHost = host;
+                root.rebuildModels();
+                if (showFeedback) {
+                    const added = names.filter(name => !previousNames.includes(name)).length;
+                    const removed = previousNames.filter(name => !list.some(info => info.id === name)).length;
+                    root.addMessage(Translation.tr("llama-swap at %1: %2 models (%3 new, %4 removed)")
+                        .arg(host).arg(names.length).arg(added).arg(removed), root.interfaceRole);
+                }
+            }
+            if (root.llamaSwapRefreshQueued) {
+                root.llamaSwapRefreshQueued = false;
+                root.refreshLlamaSwapModels();
             }
         });
     }
@@ -881,7 +989,7 @@ Singleton {
         if (modelList.indexOf(modelId) !== -1) {
             const model = models[modelId]
             // See if policy prevents online models
-            if (Config.options.policies.ai === 2 && model.api_format !== "ollama" && !model.endpoint.includes("localhost")) {
+            if (Config.options.policies.ai === 2 && !["ollama", "llama-swap"].includes(model.api_format) && !model.endpoint.includes("localhost")) {
                 root.addMessage(
                     Translation.tr("Online models disallowed\n\nControlled by `policies.ai` config option"),
                     root.interfaceRole
