@@ -54,7 +54,8 @@ Scope {
                     }
                 }
                 property bool superShow: false
-                property bool mustShow: hoverRegion.containsMouse || superShow
+                property bool trayOverflowOpen: false
+                property bool mustShow: hoverRegion.containsMouse || superShow || trayOverflowOpen
                 exclusionMode: ExclusionMode.Ignore
                 exclusiveZone: (Config?.options.bar.autoHide.enable && (!mustShow || !Config?.options.bar.autoHide.pushWindows)) ? 0 :
                     Appearance.sizes.baseVerticalBarWidth + (Config.options.bar.cornerStyle === 1 ? Appearance.sizes.hyprlandGapsOut : 0)
@@ -89,7 +90,9 @@ Scope {
 
                     VerticalBarContent {
                         id: barContent
-                        
+
+                        onTrayOverflowOpenChanged: barRoot.trayOverflowOpen = barContent.trayOverflowOpen
+
                         implicitWidth: Appearance.sizes.verticalBarWidth
                         anchors {
                             top: parent.top

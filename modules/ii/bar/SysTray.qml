@@ -33,17 +33,28 @@ Item {
         root.grabFocus();
     }
 
-    function releaseFocus() {
-        focusGrab.active = false;
+    function closeMenu() {
+        const menu = root.activeMenu;
+        root.activeMenu = null;
+        if (menu && menu.visible) menu.close();
     }
 
     function closeOverflowMenu() {
+        root.closeMenu();
+        root.trayOverflowOpen = false;
         focusGrab.active = false;
+    }
+
+    function releaseFocus() {
+        root.closeOverflowMenu();
     }
 
     onTrayOverflowOpenChanged: {
         if (root.trayOverflowOpen) {
             root.grabFocus();
+        } else {
+            root.closeMenu();
+            focusGrab.active = false;
         }
     }
 
@@ -51,13 +62,7 @@ Item {
         id: focusGrab
         active: false
         windows: [trayOverflowLayout.QsWindow?.window, root.activeMenu]
-        onCleared: {
-            root.trayOverflowOpen = false;
-            if (root.activeMenu) {
-                root.activeMenu.close();
-                root.activeMenu = null;
-            }
-        }
+        onCleared: root.closeOverflowMenu();
     }
 
     GridLayout {

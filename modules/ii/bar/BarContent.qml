@@ -14,6 +14,7 @@ Item { // Bar content region
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+    readonly property bool trayOverflowOpen: sysTray.trayOverflowOpen
     property real useShortenedForm: (Appearance.sizes.barHellaShortenScreenWidthThreshold >= screen?.width) ? 2 : (Appearance.sizes.barShortenScreenWidthThreshold >= screen?.width) ? 1 : 0
     readonly property int centerSideModuleWidth: (useShortenedForm == 2) ? Appearance.sizes.barCenterSideModuleWidthHellaShortened : (useShortenedForm == 1) ? Appearance.sizes.barCenterSideModuleWidthShortened : Appearance.sizes.barCenterSideModuleWidth
 
@@ -328,6 +329,7 @@ Item { // Bar content region
             }
 
             SysTray {
+                id: sysTray
                 visible: Config.options.bar.content.showSysTray && root.useShortenedForm === 0
                 Layout.fillWidth: false
                 Layout.fillHeight: true

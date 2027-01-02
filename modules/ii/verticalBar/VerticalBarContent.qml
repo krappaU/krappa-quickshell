@@ -15,6 +15,7 @@ Item { // Bar content region
 
     property var screen: root.QsWindow.window?.screen
     property var brightnessMonitor: Brightness.getMonitorForScreen(screen)
+    readonly property bool trayOverflowOpen: sysTray.trayOverflowOpen
 
     component HorizontalBarSeparator: Rectangle {
         Layout.leftMargin: Appearance.sizes.baseBarHeight / 3
@@ -198,6 +199,7 @@ Item { // Bar content region
             }
 
             Bar.SysTray {
+                id: sysTray
                 vertical: true
                 Layout.fillWidth: true
                 Layout.fillHeight: false
